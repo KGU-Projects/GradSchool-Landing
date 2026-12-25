@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect } from 'react'
-import { animate, createAnimatable, createDrawable, onScroll, scrambleText, splitText, spring, stagger } from 'animejs'
+import { animate, createAnimatable, createDrawable, onScroll, splitText, spring, stagger } from 'animejs'
+
+// 운영체제에서 '동작 줄이기'를 켠 방문자에게는 움직임을 보여주지 않는다.
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 히어로: 제목 글자 순차 등장 + 마우스를 따라가는 스포트라이트/오브/격자 시차
-export function useHeroMotion(heroRef) {
+// titleKey 가 바뀌면(관리자가 저장한 제목 로드) 새 제목으로 다시 재생한다.
+export function useHeroMotion(heroRef, titleKey) {
   useLayoutEffect(() => {
     const hero = heroRef.current
-    if (!hero) return
+    if (!hero || prefersReducedMotion()) return
     const title = hero.querySelector('h1')
     const split = splitText(title, { words: true, chars: true })
     split.chars.forEach((c) => { c.style.display = 'inline-block' })
@@ -18,15 +22,15 @@ export function useHeroMotion(heroRef) {
       ease: 'outExpo',
     })
     return () => { intro.revert(); split.revert() }
-  }, [heroRef])
+  }, [heroRef, titleKey])
 
   useEffect(() => {
     const hero = heroRef.current
-    if (!hero) return
+    if (!hero || prefersReducedMotion()) return
     const spot = createAnimatable(hero.querySelector('.hero__spot'), { x: 500, y: 500, ease: 'outQuad' })
     const orb = createAnimatable(hero.querySelector('.orbPos'), { x: 900, y: 900, ease: 'outQuad' })
     const grid = createAnimatable(hero.querySelectorAll('.grid'), { x: 1100, y: 1100, ease: 'outQuad' })
-    // 커서 주변 격자선이 주황색으로 켜지도록 마스크 중심을 부드럽게 따라가게 한다.
+    // 커서 주변 격자선이 노란색으로 켜지도록 마스크 중심을 부드럽게 따라가게 한다.
     const cur = { x: -999, y: -999 }
     const goal = { x: -999, y: -999 }
     let raf = 0
@@ -65,38 +69,11 @@ export function useHeroMotion(heroRef) {
   }, [heroRef])
 }
 
-// 통계: 화면에 들어오면 숫자가 뒤섞였다가 제자리를 찾는다.
-export function useStatScramble(rootRef) {
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    const els = [...root.querySelectorAll('[data-scramble]')]
-    const anims = []
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (!e.isIntersecting) return
-        io.unobserve(e.target)
-        // scrambleText 는 innerHTML 로 쓰므로, 숫자 표기(예: 12, 1,200, 85.5)만 애니메이션한다. 그 외 값은 그대로 둔다.
-        if (!/^[0-9.,\s]+$/.test(e.target.textContent)) return
-        const i = els.indexOf(e.target)
-        anims.push(animate(e.target, {
-          innerHTML: scrambleText({ chars: 'numbers', duration: 1800, settleDuration: 900, ease: 'inOutQuad' }),
-          duration: 1800,
-          delay: i * 120,
-          ease: 'inOutQuad',
-        }))
-      })
-    }, { threshold: 0.3 })
-    els.forEach((el) => io.observe(el))
-    return () => { io.disconnect(); anims.forEach((a) => a.revert()) }
-  }, [rootRef])
-}
-
-// 입학 절차: 스크롤에 맞춰 주황 선이 그려지고, 지나간 단계가 켜진다.
+// 입학 절차: 스크롤에 맞춰 선이 그려지고, 지나간 단계가 켜진다.
 export function useStepsLine(rootRef) {
   useEffect(() => {
     const root = rootRef.current
-    if (!root) return
+    if (!root || prefersReducedMotion()) return
     const items = [...root.querySelectorAll('li')]
     const line = createDrawable(root.querySelector('.steps__fill'))
     const anim = animate(line, {
@@ -120,6 +97,7 @@ export function useStepsLine(rootRef) {
 // 주요 버튼: 커서가 가까워지면 스프링으로 살짝 끌려온다.
 export function useMagnetic() {
   useEffect(() => {
+    if (prefersReducedMotion()) return
     const btns = [...document.querySelectorAll('.btn--mag')]
     const items = btns.map((el) => ({
       el,

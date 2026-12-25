@@ -3,6 +3,7 @@ package com.gradschool.post;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,26 +17,35 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * 일반 사용자는 로그인 없이 닉네임+비밀번호로 글/댓글을 작성하고, 같은 비밀번호로 수정·삭제한다.
- * 관리자는 모든 글/댓글을 삭제할 수 있고, 공지(NOTICE)·상단 고정은 관리자만 가능하다.
+ * 관리자는 모든 글/댓글을 삭제할 수 있고, 새소식·자료실·갤러리 작성과 상단 고정은 관리자만 가능하다.
+ * 자유게시판(FREE)은 폐지되어 새 글을 받지 않는다.
  */
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
+    private static final String UPLOAD_URL = "/uploads/[0-9a-fA-F-]{36}";
+    private static final Set<Post.Category> ADMIN_ONLY =
+            Set.of(Post.Category.NOTICE, Post.Category.ARCHIVE, Post.Category.GALLERY);
+
     record PostSummary(Long id, Post.Category category, String title, String author, boolean pinned,
-                       int viewCount, long commentCount, LocalDateTime createdAt) {}
+                       int viewCount, long commentCount, LocalDateTime createdAt, String thumbnailUrl) {}
     record CommentView(Long id, String author, String content, LocalDateTime createdAt) {}
     record PostDetail(Long id, Post.Category category, String title, String content, String author, boolean pinned,
-                      int viewCount, LocalDateTime createdAt, LocalDateTime updatedAt, List<CommentView> comments) {}
+                      int viewCount, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> imageUrls,
+                      List<CommentView> comments) {}
 
     record PostCreate(@NotNull Post.Category category, @NotBlank @Size(max = 150) String title,
                       @NotBlank @Size(max = 20000) String content, @NotBlank @Size(max = 30) String author,
-                      @Size(min = 4, max = 50) String password, Boolean pinned) {}
+                      @Size(min = 4, max = 50) String password, Boolean pinned,
+                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls) {}
     record PostUpdate(@NotBlank @Size(max = 150) String title, @NotBlank @Size(max = 20000) String content,
-                      @Size(min = 4, max = 50) String password, Boolean pinned) {}
+                      @Size(min = 4, max = 50) String password, Boolean pinned,
+                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls) {}
     record CommentCreate(@NotBlank @Size(max = 30) String author, @Size(min = 4, max = 50) String password,
                          @NotBlank @Size(max = 1000) String content) {}
 
@@ -57,7 +67,8 @@ public class PostController {
         String query = (q == null || q.isBlank()) ? "" : q.trim();
         return posts.search(category, query, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50)))
                 .map(p -> new PostSummary(p.getId(), p.getCategory(), p.getTitle(), p.getAuthor(), p.isPinned(),
-                        p.getViewCount(), comments.countByPostId(p.getId()), p.getCreatedAt()));
+                        p.getViewCount(), comments.countByPostId(p.getId()), p.getCreatedAt(),
+                        p.getImageUrls().isEmpty() ? null : p.getImageUrls().getFirst()));
     }
 
     @GetMapping("/{id}")
@@ -66,7 +77,7 @@ public class PostController {
         Post p = find(id);
         posts.increaseView(id);
         return new PostDetail(p.getId(), p.getCategory(), p.getTitle(), p.getContent(), p.getAuthor(), p.isPinned(),
-                p.getViewCount() + 1, p.getCreatedAt(), p.getUpdatedAt(),
+                p.getViewCount() + 1, p.getCreatedAt(), p.getUpdatedAt(), List.copyOf(p.getImageUrls()),
                 p.getComments().stream().map(c -> new CommentView(c.getId(), c.getAuthor(), c.getContent(), c.getCreatedAt())).toList());
     }
 
@@ -74,8 +85,10 @@ public class PostController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Long> create(@Valid @RequestBody PostCreate r, Authentication auth) {
         boolean admin = isAdmin(auth);
-        if ((r.category() == Post.Category.NOTICE || Boolean.TRUE.equals(r.pinned())) && !admin)
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "공지/상단 고정은 관리자만 설정할 수 있습니다.");
+        if (r.category() == Post.Category.FREE)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "자유게시판은 운영하지 않습니다.");
+        if ((ADMIN_ONLY.contains(r.category()) || Boolean.TRUE.equals(r.pinned())) && !admin)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "새소식·자료실·갤러리와 상단 고정은 관리자만 작성할 수 있습니다.");
         if (!admin && (r.password() == null || r.password().isBlank()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호(4자 이상)를 입력해 주세요.");
         Post p = new Post();
@@ -83,6 +96,7 @@ public class PostController {
         p.setAuthor(admin ? "관리자" : r.author().trim());
         p.setPasswordHash(encoder.encode(admin ? UUID.randomUUID().toString() : r.password()));
         p.setPinned(admin && Boolean.TRUE.equals(r.pinned()));
+        applyImages(p, r.imageUrls());
         return Map.of("id", posts.save(p).getId());
     }
 
@@ -93,6 +107,7 @@ public class PostController {
         authorize(auth, r.password(), p.getPasswordHash());
         p.setTitle(r.title().trim()); p.setContent(r.content());
         if (isAdmin(auth) && r.pinned() != null) p.setPinned(r.pinned());
+        applyImages(p, r.imageUrls());
         p.setUpdatedAt(LocalDateTime.now());
     }
 
@@ -128,6 +143,14 @@ public class PostController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         authorize(auth, password, c.getPasswordHash());
         comments.delete(c);
+    }
+
+    /** 사진은 갤러리에만 붙으며 1장 이상 필요하다. 수정 요청에서 생략(null)하면 기존 사진을 유지한다. */
+    private void applyImages(Post p, List<String> urls) {
+        if (p.getCategory() != Post.Category.GALLERY) return;
+        if (urls != null) p.setImageUrls(urls);
+        if (p.getImageUrls().isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진을 1장 이상 첨부해 주세요.");
     }
 
     private Post find(Long id) {

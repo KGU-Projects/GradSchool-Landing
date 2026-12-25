@@ -7,7 +7,7 @@ import java.util.List;
 
 @Entity
 public class Post {
-    public enum Category { NOTICE, FREE, QNA, ARCHIVE }
+    public enum Category { NOTICE, FREE, QNA, ARCHIVE, GALLERY }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -20,6 +20,13 @@ public class Post {
     private int viewCount;
     @Column(nullable = false) private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt;
+
+    /** 갤러리 사진 URL(/uploads/{id}). 첫 번째가 목록 썸네일이다. */
+    @ElementCollection
+    @CollectionTable(name = "post_image", joinColumns = @JoinColumn(name = "post_id"))
+    @OrderColumn(name = "sort_order")
+    @Column(name = "url", nullable = false)
+    private List<String> imageUrls = new ArrayList<>();
 
     @OneToMany(mappedBy = "post", cascade = CascadeType.REMOVE, orphanRemoval = true)
     @OrderBy("id ASC")
@@ -43,5 +50,7 @@ public class Post {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime v) { updatedAt = v; }
+    public List<String> getImageUrls() { return imageUrls; }
+    public void setImageUrls(List<String> v) { imageUrls.clear(); imageUrls.addAll(v); }
     public List<Comment> getComments() { return comments; }
 }

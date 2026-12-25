@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
-import { catLabel, fmtDate, isAdminNow } from './boardUtil.js'
+import { boardPath, catLabel, fmtDate, isAdminNow } from './boardUtil.js'
 
 export default function PostView() {
   const { id } = useParams()
@@ -21,7 +21,7 @@ export default function PostView() {
   const delPost = async () => {
     const pw = askPw()
     if (pw === null || !window.confirm('삭제하시겠습니까?')) return
-    try { await api(`/posts/${id}`, { method: 'DELETE', headers: { 'X-Password': pw } }); nav('/board') }
+    try { await api(`/posts/${id}`, { method: 'DELETE', headers: { 'X-Password': pw } }); nav(boardPath(post.category)) }
     catch (e) { alert(e.message) }
   }
   const editPost = () => {
@@ -51,13 +51,16 @@ export default function PostView() {
       <h1 className="postTitle">{post.title}</h1>
       <p className="blist__meta">{post.author} · {fmtDate(post.createdAt)} · 조회 {post.viewCount}</p>
       {/* 내용은 텍스트로만 렌더링 (XSS 방지) */}
-      <div className="post__body">{post.content}</div>
+      <div className="post__body">
+        {post.imageUrls.map((u, i) => <img key={u} src={u} alt={`${post.title} 사진 ${i + 1}`} />)}
+        {post.content}
+      </div>
       <div className="post__actions">
-        <Link to="/board" className="btn btn--dark">목록</Link>
+        <Link to={boardPath(post.category)} className="btn btn--dark">목록</Link>
         <button className="btn btn--line" onClick={editPost}>수정</button>
         <button className="btn btn--line" onClick={delPost}>삭제</button>
       </div>
-      <h2 className="font-inter cmt__h">Comments ({post.comments.length})</h2>
+      <h2 className="cmt__h">댓글 ({post.comments.length})</h2>
       <ul className="cmt">
         {post.comments.map((x) => (
           <li key={x.id}>
