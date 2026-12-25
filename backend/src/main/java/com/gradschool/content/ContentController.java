@@ -12,7 +12,7 @@ import java.util.Set;
 
 @RestController
 public class ContentController {
-    static final Set<String> KEYS = Set.of("site", "hero", "intro", "research", "programs", "admission");
+    static final Set<String> KEYS = Set.of("site", "hero", "center", "dual", "training", "admission", "faq");
 
     private final SiteContentRepository repo;
     private final ObjectMapper om;
