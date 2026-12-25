@@ -16,7 +16,7 @@ function Login({ onDone }) {
   }
   return (
     <div className="inner page">
-      <h1 className="pageTitle font-inter">Admin</h1>
+      <h1 className="pageTitle">관리자</h1>
       <form className="form form--narrow" onSubmit={submit}>
         <input required placeholder="아이디" autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />
         <input required type="password" placeholder="비밀번호" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
@@ -65,7 +65,7 @@ export default function Admin() {
   return (
     <div className="inner page">
       <div className="admin__top">
-        <h1 className="pageTitle font-inter">Admin</h1>
+        <h1 className="pageTitle">관리자</h1>
         <button className="btn btn--line" onClick={() => { setToken(null); setAuthed(false) }}>로그아웃</button>
       </div>
       <div className="tabs">
@@ -76,8 +76,9 @@ export default function Admin() {
       {tab === 'board' && (
         <div className="note">
           관리자로 로그인된 상태에서는 <Link to="/board">게시판</Link>에서 모든 글/댓글을 비밀번호 없이 수정·삭제할 수 있고,
-          공지사항 작성과 상단 고정이 가능합니다.
-          <p><Link to="/board/write?category=NOTICE" className="btn btn--primary">공지 작성</Link></p>
+          새소식·자료실·갤러리 작성과 상단 고정이 가능합니다.
+          <p><Link to="/board/write?category=NOTICE" className="btn btn--primary">새소식 작성</Link>{' '}
+            <Link to="/board/write?category=GALLERY" className="btn btn--line">갤러리 사진 올리기</Link></p>
         </div>
       )}
       {tab === 'account' && <Account />}

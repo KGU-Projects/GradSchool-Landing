@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
-import { CATEGORIES, isAdminNow } from './boardUtil.js'
+import { CATEGORIES, findCategory, isAdminNow } from './boardUtil.js'
 
 export default function PostForm() {
   const { id } = useParams()
@@ -11,27 +11,46 @@ export default function PostForm() {
   const admin = isAdminNow()
   const editing = !!id
   const old = state?.post
+  const wanted = findCategory(params.get('category'))
   const [f, setF] = useState({
-    category: old?.category || params.get('category') || 'FREE',
+    category: old?.category || (wanted && (admin || !wanted.adminOnly) ? wanted.key : 'QNA'),
     title: old?.title || '', content: old?.content || '', author: old?.author || '',
-    password: '', pinned: old?.pinned || false,
+    password: '', pinned: old?.pinned || false, imageUrls: old?.imageUrls || [],
   })
   const [err, setErr] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const isGallery = f.category === 'GALLERY'
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   if (editing && !old) { // 새로고침 등으로 비밀번호 상태가 사라진 경우
     return <div className="inner page"><p className="err">잘못된 접근입니다. 게시글에서 다시 수정을 눌러 주세요.</p></div>
   }
 
+  const upload = async (e) => {
+    const files = [...e.target.files]
+    e.target.value = ''
+    setErr(''); setUploading(true)
+    try {
+      for (const file of files) {
+        const form = new FormData(); form.append('file', file)
+        const { url } = await api('/admin/uploads', { method: 'POST', form })
+        setF((p) => ({ ...p, imageUrls: [...p.imageUrls, url] }))
+      }
+    } catch (e2) { setErr(e2.message) } finally { setUploading(false) }
+  }
+  const removeImage = (url) => setF((p) => ({ ...p, imageUrls: p.imageUrls.filter((u) => u !== url) }))
+
   const submit = async (e) => {
     e.preventDefault()
     setErr('')
+    if (isGallery && !f.imageUrls.length) return setErr('사진을 1장 이상 첨부해 주세요.')
+    const imageUrls = isGallery ? f.imageUrls : []
     try {
       if (editing) {
-        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned } })
+        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned, imageUrls } })
         nav(`/board/${id}`)
       } else {
-        const r = await api('/posts', { method: 'POST', body: { ...f, password: f.password || undefined, author: f.author || '관리자' } })
+        const r = await api('/posts', { method: 'POST', body: { ...f, imageUrls, password: f.password || undefined, author: f.author || '관리자' } })
         nav(`/board/${r.id}`)
       }
     } catch (e2) { setErr(e2.message) }
@@ -39,11 +58,11 @@ export default function PostForm() {
 
   return (
     <div className="inner page">
-      <h1 className="pageTitle font-inter">{editing ? '글 수정' : '글쓰기'}</h1>
+      <h1 className="pageTitle">{editing ? '글 수정' : '글쓰기'}</h1>
       <form className="form" onSubmit={submit}>
         {!editing && (
           <select value={f.category} onChange={set('category')}>
-            {CATEGORIES.filter(([k]) => k && (admin || k !== 'NOTICE')).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {CATEGORIES.filter((c) => admin || !c.adminOnly).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
         )}
         {!editing && !admin && (
@@ -54,11 +73,25 @@ export default function PostForm() {
         )}
         <input required maxLength={150} placeholder="제목" value={f.title} onChange={set('title')} />
         <textarea required rows={14} maxLength={20000} placeholder="내용" value={f.content} onChange={set('content')} />
+        {admin && isGallery && (
+          <div className="photos">
+            <label className="btn btn--line">
+              {uploading ? '업로드 중' : '사진 추가'}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden disabled={uploading} onChange={upload} />
+            </label>
+            <span className="note">첫 번째 사진이 목록에 표시됩니다. 사진당 5MB, 최대 20장</span>
+            <ul>
+              {f.imageUrls.map((u, i) => (
+                <li key={u}><img src={u} alt={`첨부 사진 ${i + 1}`} /><button type="button" onClick={() => removeImage(u)}>삭제</button></li>
+              ))}
+            </ul>
+          </div>
+        )}
         {admin && <label className="check"><input type="checkbox" checked={f.pinned} onChange={set('pinned')} /> 상단 고정</label>}
         {err && <p className="err">{err}</p>}
         <div className="post__actions">
           <button type="button" className="btn btn--line" onClick={() => nav(-1)}>취소</button>
-          <button className="btn btn--primary">{editing ? '수정' : '등록'}</button>
+          <button className="btn btn--primary" disabled={uploading}>{editing ? '수정' : '등록'}</button>
         </div>
       </form>
     </div>

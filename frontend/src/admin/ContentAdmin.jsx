@@ -5,10 +5,11 @@ import { useSite } from '../SiteContext.jsx'
 const SECTIONS = {
   site: '기본 정보 (학교명, 연락처, 주소)',
   hero: '메인 배너',
-  intro: '소개 / 수치',
-  research: '연구 분야',
-  programs: '교육 과정',
-  admission: '입학 안내',
+  center: '공동훈련센터 소개 (인사말, 조직도, 오시는 길)',
+  dual: '일학습병행 소개 (비전 및 목표, 운영체계)',
+  training: '훈련과정 (석사학위과정, 학사제도)',
+  admission: '입학안내 (절차, 전형일정, 제출서류)',
+  faq: '자주 묻는 질문',
 }
 
 export default function ContentAdmin() {

@@ -4,6 +4,7 @@ import { useSite } from './SiteContext.jsx'
 
 function Header({ solidAlways }) {
   const { site, nav } = useSite()
+  const location = useLocation()
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -12,19 +13,31 @@ function Header({ solidAlways }) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+  const solid = scrolled || solidAlways || open
+  // 이동 후에는 모바일 메뉴와, 포커스로 열려 있던 드롭다운을 닫는다.
+  const close = (e) => { setOpen(false); e.currentTarget.blur() }
   return (
-    <header className={`head ${scrolled || solidAlways ? 'is-solid' : ''} ${open ? 'is-open' : ''}`}>
+    <header className={`head ${solid ? 'is-solid' : ''} ${open ? 'is-open' : ''}`}>
       <div className="inner head__row">
-        <Link to="/" className="logo" onClick={() => setOpen(false)}>
-          <span className="logo__mark" />
+        <Link to="/" className="logo" onClick={close}>
+          <img src={solid ? '/images/logo-color.png' : '/images/logo-yellow.png'} alt={site.school} width="184" height="78" />
           <span>{site.name}</span>
         </Link>
-        <nav className="pcNav">
-          {nav.map((n) => (
-            <Link key={n.to} to={n.to} onClick={() => setOpen(false)}>{n.label}</Link>
-          ))}
+        <nav className="gnb" id="gnb" aria-label="주 메뉴">
+          <ul>
+            {nav.map((n) => (
+              <li key={n.to}>
+                <Link to={n.to} onClick={close} aria-current={location.pathname.startsWith(n.to) ? 'page' : undefined}>{n.label}</Link>
+                {n.children && (
+                  <ul className="gnb__sub">
+                    {n.children.map((c) => <li key={c.to}><Link to={c.to} onClick={close}>{c.label}</Link></li>)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
         </nav>
-        <button className="burger" aria-label="메뉴" onClick={() => setOpen((v) => !v)}><i /><i /></button>
+        <button className="burger" aria-label={open ? '메뉴 닫기' : '메뉴 열기'} aria-expanded={open} aria-controls="gnb" onClick={() => setOpen((v) => !v)}><i /><i /></button>
       </div>
     </header>
   )
@@ -36,30 +49,32 @@ function Footer() {
     <footer className="foot">
       <div className="inner foot__row">
         <div>
-          <strong>{site.school} {site.name}</strong>
+          <img src="/images/logo-yellow.png" alt="" width="184" height="78" />
+          <strong>{site.school} {site.graduate} {site.name}</strong>
           <p>{site.address}</p>
         </div>
         <div>
-          <p>T. {site.tel}</p>
-          <p>E. {site.email}</p>
-          <p><Link to="/admin" className="foot__admin">관리자</Link></p>
+          <p>대학원 교학과 {site.tel}</p>
+          <p><a href={`mailto:${site.email}`}>{site.email}</a></p>
+          <p><a href="https://www.suwon.ac.kr" target="_blank" rel="noreferrer">수원대학교 홈페이지</a></p>
         </div>
       </div>
-      <p className="inner copy">© {new Date().getFullYear()} {site.school} {site.nameEn}. All rights reserved.</p>
+      <div className="inner copy">
+        <span>© {new Date().getFullYear()} The University of Suwon. All rights reserved.</span>
+        <Link to="/admin">관리자</Link>
+      </div>
     </footer>
   )
 }
 
 export default function Layout() {
-  const { pathname, hash } = useLocation()
-  // 해시 링크(/#about) 이동 및 페이지 전환 시 스크롤 처리
+  const { pathname, hash, key } = useLocation()
+  // 해시 링크(/about#location) 이동 및 페이지 전환 시 스크롤 처리
   useEffect(() => {
-    if (hash) {
-      const el = document.getElementById(hash.slice(1))
-      if (el) { el.scrollIntoView({ behavior: 'smooth' }); return }
-    }
-    window.scrollTo(0, 0)
-  }, [pathname, hash])
+    const el = hash && document.getElementById(hash.slice(1))
+    if (el) el.scrollIntoView()
+    else window.scrollTo(0, 0)
+  }, [pathname, hash, key])
   return (
     <>
       <Header solidAlways={pathname !== '/'} />

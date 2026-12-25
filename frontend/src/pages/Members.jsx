@@ -3,10 +3,10 @@ import { useSite } from '../SiteContext.jsx'
 import { Photo } from '../Photo.jsx'
 
 const GROUPS = [
-  ['PROFESSOR', '교수진 Faculty'],
-  ['PHD', '박사과정 Ph.D.'],
-  ['MASTER', '석사과정 M.S.'],
-  ['ALUMNI', '졸업생 Alumni'],
+  ['PROFESSOR', '교수진'],
+  ['PHD', '박사과정'],
+  ['MASTER', '석사과정'],
+  ['ALUMNI', '졸업생'],
 ]
 
 export default function Members() {
@@ -14,15 +14,15 @@ export default function Members() {
   const [sel, setSel] = useState(null)
   return (
     <div className="inner page">
-      <h1 className="pageTitle font-inter">Members</h1>
-      <p className="pageLead">우리 대학원 구성원을 소개합니다.</p>
+      <h1 className="pageTitle">구성원</h1>
+      <p className="pageLead">공동훈련센터와 함께하는 구성원을 소개합니다.</p>
       {!members.length && <p className="empty">등록된 구성원이 없습니다.</p>}
       {GROUPS.map(([role, label]) => {
         const list = members.filter((m) => m.role === role)
         if (!list.length) return null
         return (
           <section key={role} className="mgroup">
-            <h2 className="font-inter">{label}</h2>
+            <h2>{label}</h2>
             <div className="mgrid">
               {list.map((m) => (
                 <button key={m.id} className="mcard" onClick={() => setSel(m)}>
