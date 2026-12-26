@@ -281,6 +281,19 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .map { height: 320px; }
   .copy { flex-direction: column; }
 }
+/* 세로 화면: 전경은 위쪽에 선명하게, 글자는 아래쪽 남색 위에 둔다 */
+@media (max-width: 640px) and (orientation: portrait) {
+  .hero { background: linear-gradient(rgba(0,38,79,.85), transparent 130px), linear-gradient(to top, var(--navy-deep) 290px, rgba(0,38,79,.82) 390px, transparent 540px), url(/images/hero.webp) 56% top / auto 65% no-repeat var(--navy-deep); }
+  .hero__body { justify-content: flex-end; padding: 32svh 0 72px; }
+  .hero h1 { font-size: clamp(30px, 10vw, 44px); }
+  .hero__bg .grid { mask-image: linear-gradient(transparent 45%, #000 75%); }
+}
+@media (max-width: 370px) {
+  .logo { gap: 8px; font-size: 14px; }
+  .hero__sub { margin-top: 16px; font-size: 16px; }
+  .hero .btns { gap: 8px; margin-top: 24px; }
+  .hero .btn { padding-inline: 18px; }
+}
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
 /* ---- sub pages ---- */
