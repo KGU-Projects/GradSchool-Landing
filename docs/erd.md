@@ -40,6 +40,7 @@ erDiagram
         varchar author
         varchar password_hash "BCrypt, 방문자 수정·삭제용"
         boolean pinned
+        boolean secret "Q&A 비밀글"
         int view_count
         timestamp created_at
         timestamp updated_at

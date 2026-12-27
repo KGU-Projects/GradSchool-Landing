@@ -31,11 +31,11 @@
 | 메서드 | 경로 | 권한 | 설명 |
 |---|---|---|---|
 | GET | `/api/posts?category=&q=&page=&size=` | 누구나 | 목록(고정 글 먼저, 최신순). 검색은 제목·내용 |
-| GET | `/api/posts/{id}` | 누구나 | 상세(사진, 첨부파일, 댓글 포함). 조회수 1 증가 |
+| GET | `/api/posts/{id}` | 누구나 | 상세(사진, 첨부파일, 댓글 포함). 조회수 1 증가. 비밀글은 `X-Password`(글 비밀번호) 또는 관리자만, 아니면 403 |
 | POST | `/api/posts` | 누구나 / 관리자 | 작성. 새소식·자료실·갤러리와 상단 고정은 관리자만. 방문자는 `author`, `password(4자 이상)` 필수 |
 | PUT | `/api/posts/{id}` | 작성자 비밀번호 / 관리자 | 수정. `imageUrls`, `attachmentUrls` 를 생략하면 기존 값 유지 |
 | DELETE | `/api/posts/{id}` | 작성자 비밀번호 / 관리자 | 삭제. 방문자는 `X-Password` 헤더 |
-| POST | `/api/posts/{id}/comments` | 누구나 | 댓글 작성 |
+| POST | `/api/posts/{id}/comments` | 누구나 | 댓글 작성. 비밀글에는 `X-Password`(글 비밀번호) 또는 관리자만 |
 | DELETE | `/api/posts/{id}/comments/{commentId}` | 작성자 비밀번호 / 관리자 | 댓글 삭제 |
 | GET | `/api/admin/comments?page=&size=` | 관리자 | 전체 댓글 최신순(글 제목 포함) |
 | PUT | `/api/admin/posts/{id}/pinned` | 관리자 | `{pinned: true/false}` 상단 고정 |
@@ -47,6 +47,7 @@
 ```
 - 갤러리 글은 `imageUrls` 가 1장 이상(최대 20장) 필요하다.
 - 첨부파일은 새소식·자료실에만 붙고 최대 10개다. 파일 이름과 크기는 서버가 업로드 기록에서 가져온다.
+- `secret: true` 는 Q&A 에서만 비밀글이 된다. 목록에는 제목과 `secret` 표시만 나가고, 검색은 비밀글의 내용을 찾지 않는다.
 
 ## 파일
 | 메서드 | 경로 | 권한 | 설명 |

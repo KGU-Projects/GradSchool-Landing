@@ -13,7 +13,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
         select p from Post p
         where (:category is null or p.category = :category)
           and (:q = '' or lower(p.title) like lower(concat('%', :q, '%'))
-                          or lower(p.content) like lower(concat('%', :q, '%')))
+                          or (p.secret = false and lower(p.content) like lower(concat('%', :q, '%'))))
         order by p.pinned desc, p.id desc
         """)
     Page<Post> search(@Param("category") Category category, @Param("q") String q, Pageable pageable);

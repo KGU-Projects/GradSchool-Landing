@@ -405,3 +405,14 @@ input[type=checkbox] { width: auto; }
 .tableWrap .table { min-width: 640px; }
 @media (max-width: 640px) { .adminSec .searchbar select { width: 100%; } .adminSec .searchbar { flex-wrap: wrap; } }
 .table__text { max-width: 360px; word-break: break-word; }
+
+/* Q&A 비밀글 */
+.lock { font-style: normal; display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 1px 6px; border-radius: 4px; background: var(--navy); color: var(--white); font-size: 13px; font-weight: 600; vertical-align: 2px; }
+.lock::before { content: ""; width: 8px; height: 7px; border: 1.5px solid currentColor; border-top-width: 3px; border-radius: 3px 3px 1px 1px; box-sizing: border-box; }
+.blist__cat .lock { margin-left: 8px; }
+.check small { color: var(--gray); font-size: 14px; margin-left: 4px; }
+.secretForm { margin: 32px 0 8px; padding: 32px; background: var(--bg-gray); max-width: 560px; }
+.secretForm p { margin-bottom: 16px; }
+.secretForm .form__row { display: flex; gap: 8px; }
+.secretForm input { flex: 1; }
+.secretForm input, .secretForm .btn { height: 52px; }
