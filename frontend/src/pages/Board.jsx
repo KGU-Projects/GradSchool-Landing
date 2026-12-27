@@ -60,7 +60,7 @@ export default function Board() {
           <li key={p.id} className={p.pinned ? 'pinned' : ''}>
             <Link to={`/board/${p.id}`}>
               <span className="blist__cat">{p.pinned ? '고정' : current.label}</span>
-              <span className="blist__title">{p.title}{p.commentCount > 0 && <em>[{p.commentCount}]</em>}</span>
+              <span className="blist__title">{p.title}{p.attachmentCount > 0 && <i className="blist__file">첨부</i>}{p.commentCount > 0 && <em>[{p.commentCount}]</em>}</span>
               <span className="blist__meta">{p.author} · {fmtDate(p.createdAt)} · 조회 {p.viewCount}</span>
             </Link>
           </li>

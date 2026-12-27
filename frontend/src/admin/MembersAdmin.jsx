@@ -75,7 +75,7 @@ export default function MembersAdmin() {
     <div>
       <button className="btn btn--primary" onClick={() => setEdit({ ...EMPTY })}>+ 구성원 추가</button>
       {err && <p className="err">{err}</p>}
-      <table className="table">
+      <div className="tableWrap"><table className="table">
         <thead><tr><th>이름</th><th>구분</th><th>연구 분야</th><th>공개</th><th /></tr></thead>
         <tbody>
           {list.map((m) => (
@@ -86,7 +86,7 @@ export default function MembersAdmin() {
           ))}
           {!list.length && <tr><td colSpan={5} className="empty">구성원이 없습니다.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
     </div>
   )
 }
