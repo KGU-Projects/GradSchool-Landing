@@ -20,7 +20,8 @@ export default function PostView() {
     api(`/posts/${id}`, { headers: password ? { 'X-Password': password } : {} })
       .then((p) => { setPost(p); setLocked(false); setPw(password) })
       .catch((e) => {
-        if (e.status === 403 && !admin) { setLocked(true); if (password) setPwError('비밀번호가 일치하지 않습니다.') }
+        // 403: 비밀번호 없음·틀림, 429: 여러 번 틀려 잠시 잠김. 안내 문구는 서버가 준다
+        if ((e.status === 403 || e.status === 429) && !admin) { setLocked(true); if (password) setPwError(e.message) }
         else setError(e.message)
       })
   }, [id, pw, admin])
