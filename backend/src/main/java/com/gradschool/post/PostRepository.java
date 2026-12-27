@@ -1,5 +1,6 @@
 package com.gradschool.post;
 
+import com.gradschool.post.Post.Category;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,7 +16,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                           or lower(p.content) like lower(concat('%', :q, '%')))
         order by p.pinned desc, p.id desc
         """)
-    Page<Post> search(@Param("category") Post.Category category, @Param("q") String q, Pageable pageable);
+    Page<Post> search(@Param("category") Category category, @Param("q") String q, Pageable pageable);
 
     @Modifying
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :id")

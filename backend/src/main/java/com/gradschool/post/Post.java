@@ -28,6 +28,12 @@ public class Post {
     @Column(name = "url", nullable = false)
     private List<String> imageUrls = new ArrayList<>();
 
+    /** 새소식·자료실 첨부파일 */
+    @ElementCollection
+    @CollectionTable(name = "post_attachment", joinColumns = @JoinColumn(name = "post_id"))
+    @OrderColumn(name = "sort_order")
+    private List<Attachment> attachments = new ArrayList<>();
+
     @OneToMany(mappedBy = "post", cascade = CascadeType.REMOVE, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<Comment> comments = new ArrayList<>();
@@ -52,5 +58,7 @@ public class Post {
     public void setUpdatedAt(LocalDateTime v) { updatedAt = v; }
     public List<String> getImageUrls() { return imageUrls; }
     public void setImageUrls(List<String> v) { imageUrls.clear(); imageUrls.addAll(v); }
+    public List<Attachment> getAttachments() { return attachments; }
+    public void setAttachments(List<Attachment> v) { attachments.clear(); attachments.addAll(v); }
     public List<Comment> getComments() { return comments; }
 }

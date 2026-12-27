@@ -1,0 +1,9 @@
+.git
+**/node_modules
+frontend/dist
+backend
+backups
+deploy/certs
+.playwright-mcp
+*.txt
+.env

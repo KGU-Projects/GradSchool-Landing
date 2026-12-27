@@ -1,0 +1,10 @@
+server {
+    listen 80 default_server;
+    server_name ${DOMAIN};
+    server_tokens off;
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    include /etc/nginx/snippets/site.conf;
+}

@@ -42,3 +42,9 @@ frontend/.vite/
 backend/build/
 backend/.gradle/
 backend/bin/
+
+# --- 학교 서버 배포 ---
+backups/
+deploy/certs/*
+!deploy/certs/README.md
+.playwright-mcp/

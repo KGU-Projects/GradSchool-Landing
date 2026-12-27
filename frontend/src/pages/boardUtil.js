@@ -12,3 +12,6 @@ export const fmtDate = (s) => (s ? s.slice(0, 10) : '')
 export const isAdminNow = () => {
   try { return !!localStorage.getItem('admin_token') } catch { return false }
 }
+// 첨부파일은 새소식·자료실에만 붙는다 (백엔드 PostController.ATTACHABLE 과 같아야 한다)
+export const ATTACHABLE = ['NOTICE', 'ARCHIVE']
+export const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`)

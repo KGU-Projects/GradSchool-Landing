@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api, getToken, setToken } from '../api.js'
 import MembersAdmin from './MembersAdmin.jsx'
+import BoardAdmin from './BoardAdmin.jsx'
 import ContentAdmin from './ContentAdmin.jsx'
 
 function Login({ onDone }) {
@@ -73,14 +73,7 @@ export default function Admin() {
       </div>
       {tab === 'members' && <MembersAdmin />}
       {tab === 'content' && <ContentAdmin />}
-      {tab === 'board' && (
-        <div className="note">
-          관리자로 로그인된 상태에서는 <Link to="/board">게시판</Link>에서 모든 글/댓글을 비밀번호 없이 수정·삭제할 수 있고,
-          새소식·자료실·갤러리 작성과 상단 고정이 가능합니다.
-          <p><Link to="/board/write?category=NOTICE" className="btn btn--primary">새소식 작성</Link>{' '}
-            <Link to="/board/write?category=GALLERY" className="btn btn--line">갤러리 사진 올리기</Link></p>
-        </div>
-      )}
+      {tab === 'board' && <BoardAdmin />}
       {tab === 'account' && <Account />}
     </div>
   )

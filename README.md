@@ -1,45 +1,113 @@
-# GradSchool Landing
+# 수원대학교 일학습병행 공동훈련센터 홈페이지
 
-수원대학교 고용서비스대학원 일학습병행 공동훈련센터 홈페이지. 일반 방문자는 로그인 없이 열람/게시글 작성, 관리자만 로그인해 관리합니다.
+수원대학교 고용서비스대학원 일학습병행 공동훈련센터 홈페이지. 방문자는 로그인 없이 열람하고 Q&A 를 쓰며, 관리자만 로그인해 관리합니다.
 
 ```
 frontend/   React + Vite (SPA)
 backend/    Spring Boot 3.5 (Java 21, Gradle Wrapper, JPA, JWT)
+deploy/     학교 서버 배포용 Nginx·HTTPS·백업 설정
+docs/       DB 설계(erd.md), API 명세(api.md)
 ```
 
 ## 기능
-- **센터 소개**: 공동훈련센터 소개(`/about`), 일학습병행 소개(`/work-learning`), 훈련과정(`/training`), 입학안내(`/admission`). 관리자가 JSON으로 수정하고, 미수정 시 `frontend/src/content.js` 기본값 사용
-- **구성원 소개**: 교수·박사·석사·졸업생 프로필(사진, 연구 분야, 연락처 등), 관리자 CRUD + 사진 업로드
-- **커뮤니티 게시판**: 새소식/자료실/갤러리(관리자 작성), Q&A(누구나 닉네임+비밀번호로 작성·수정·삭제), 검색·페이징·댓글
-- **관리자**: `/admin` 로그인(JWT) → 구성원·홈페이지 내용·공지/전체 게시글 관리, 비밀번호 변경
+- **소개 페이지:** 공동훈련센터 소개(`/about`), 일학습병행 소개(`/work-learning`), 훈련과정(`/training`), 입학안내(`/admission`). 관리자가 수정하며, 수정하지 않은 섹션은 `frontend/src/content.js` 기본값을 씁니다.
+- **구성원 소개:** 교수·박사·석사·졸업생 프로필과 관리자 등록·수정·삭제. 구성원이 정해지기 전이라 메뉴에서는 숨겨 두었고, `frontend/src/content.js` 의 `SHOW_MEMBERS` 를 `true` 로 바꾸면 보입니다.
+- **커뮤니티:** 새소식·자료실·갤러리(관리자 작성), Q&A(누구나 닉네임+비밀번호로 작성·수정·삭제). 검색, 페이지 나눔, 댓글. 새소식·자료실은 첨부파일, 갤러리는 사진 여러 장.
+- **관리자(`/admin`):** 로그인, 비밀번호 변경, 구성원 관리, 홈페이지 내용 관리, 게시판 관리(전체 글 검색·상단 고정·삭제, 최근 댓글 삭제).
 
-## 로컬 실행
+## 로컬 개발
 ```bash
-# 1) 백엔드 (기본 H2 파일 DB, 포트 8080)
+# 1) 백엔드 (H2 파일 DB, 포트 8080)
 cd backend && ./gradlew bootRun
 
-# 2) 프론트엔드 (포트 5173, /api 는 8080으로 프록시)
+# 2) 프론트엔드 (포트 5173, /api 는 8080 으로 프록시)
 cd frontend && npm install && npm run dev
 ```
-최초 관리자 계정: `admin` / `admin1234` (개발용 기본값 — 로그인 후 반드시 변경)
+개발용 최초 관리자 계정은 `admin` / `admin1234` 입니다. 학교 서버에서는 `.env` 에 정한 값만 쓰고, 이 기본값으로는 시작되지 않습니다.
 
-## 환경 변수 (backend)
-| 이름 | 설명 | 기본값 |
-|---|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | DB 접속 (운영은 PostgreSQL 권장) | H2 파일 |
-| `JWT_SECRET` | JWT 서명 키 (32자 이상) | 개발용 값 — **운영에서 반드시 교체** |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | 관리자 계정이 없을 때만 최초 생성 | admin / admin1234 |
-| `CORS_ORIGINS` | 허용 프론트 도메인(쉼표 구분) | http://localhost:5173 |
+테스트: `cd backend && ./gradlew test`
 
-## 배포 (무료 구성: Vercel + Render + Neon)
-1. **DB (Neon)**: 프로젝트 생성 후 접속 정보를 `DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`, `DB_USERNAME`, `DB_PASSWORD` 로 준비.
-2. **백엔드 (Render)**: New → Web Service → 이 저장소 연결, Language `Docker`, Root Directory `backend`, Instance Type `Free`.
-   환경변수: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`(32자 이상 랜덤), `ADMIN_USERNAME`, `ADMIN_PASSWORD`,
-   `CORS_ORIGINS`(Vercel 도메인). Health Check Path 는 `/api/members` 로 지정.
-3. **프론트 (Vercel)**: `frontend/vercel.json` 의 `REPLACE-WITH-YOUR-SERVICE.onrender.com` 을 Render 주소로 교체 후 push.
-   (`/api`, `/uploads` 요청이 백엔드로 프록시되어 CORS 없이 동작)
-4. **슬립 방지**: Render 무료 서비스는 15분 무요청 시 슬립(첫 요청 40~60초). UptimeRobot 으로
-   `https://<render 주소>/api/members` 를 5~10분마다 호출하면 깨어 있습니다.
+## 학교 서버 배포
+서버 한 대에 Docker Compose 로 다섯 가지를 띄웁니다.
 
-- 업로드 이미지는 DB(`uploaded_file`)에 저장됩니다 (디스크가 휘발성인 무료 호스팅 대응, 파일당 5MB 제한).
-- 백엔드 jar 빌드: `./gradlew bootJar` → `build/libs/backend-0.0.1.jar`
+| 서비스 | 하는 일 |
+|---|---|
+| `web` | Nginx. 화면을 보여 주고 `/api`, `/uploads` 를 백엔드로 넘김. HTTPS 처리 |
+| `backend` | Spring Boot API. 업로드 파일은 볼륨 `uploads` 에 저장 |
+| `db` | PostgreSQL 16. 데이터는 볼륨 `pgdata` |
+| `backup` | 매일 DB 와 업로드 파일을 `./backups` 에 저장하고 오래된 것은 지움 |
+| `certbot` | (선택) Let's Encrypt 인증서 발급·자동 갱신 |
+
+### 1. 서버 준비
+- Linux 서버에 Docker Engine 과 Docker Compose(v2)를 설치합니다.
+- 방화벽에서 80, 443 포트를 엽니다.
+- 저장소를 서버에 받습니다. 서버가 인터넷에 나갈 수 없으면 아래 '인터넷이 막힌 서버' 를 따릅니다.
+
+### 2. 설정
+```bash
+cp .env.example .env
+vi .env   # DOMAIN, POSTGRES_PASSWORD, JWT_SECRET, ADMIN_PASSWORD 를 채움
+```
+- `JWT_SECRET` 은 `openssl rand -base64 48` 로 만든 값을 씁니다.
+- `.env` 에는 서버 접속 정보와 비밀번호가 들어가므로 **저장소에 올리지 않습니다**(이미 `.gitignore` 에 있음).
+
+### 3. HTTPS 인증서 (둘 중 하나)
+- **학교에서 인증서를 받는 경우:** `deploy/certs/fullchain.pem`(인증서 + 중간 인증서), `deploy/certs/privkey.pem`(개인키)로 둡니다.
+- **Let's Encrypt 를 쓰는 경우:** 도메인이 이 서버를 가리키고 외부에서 80 포트로 들어올 수 있어야 합니다. `.env` 에 `LETSENCRYPT_EMAIL` 을 적고 4단계에서 `--profile letsencrypt` 를 붙입니다. 90일마다 자동 갱신됩니다.
+- 학교 프록시가 HTTPS 를 대신 처리하면 인증서 없이 HTTP 로만 두고, 필요하면 `HTTP_PORT` 를 바꿉니다.
+
+Nginx 는 인증서가 없으면 HTTP 로 시작하고, 인증서가 생기거나 갱신되면 1분 안에 HTTPS 로 바꿉니다. 재시작은 필요 없습니다.
+
+### 4. 실행
+```bash
+docker compose up -d --build                         # 학교 인증서 또는 HTTP
+docker compose --profile letsencrypt up -d --build   # Let's Encrypt
+docker compose ps                                    # 상태 확인 (backend, db 가 healthy)
+docker compose logs -f backend                       # 로그
+```
+처음 뜨면 `https://도메인/admin` 에서 `.env` 의 관리자 계정으로 로그인하고, 계정 메뉴에서 비밀번호를 바꿉니다.
+
+### 5. 업데이트
+```bash
+git pull
+docker compose up -d --build
+```
+DB 와 업로드 파일은 볼륨에 남습니다. 테이블 변경은 백엔드가 시작할 때 자동으로 적용합니다.
+
+### 백업과 복구
+- 매일 `BACKUP_HOUR` 시(한국 시간)에 `./backups/db-날짜.dump`, `./backups/uploads-날짜.tar.gz` 가 생기고, `BACKUP_KEEP_DAYS` 일이 지난 것은 지워집니다.
+- 서버 고장에 대비해 `./backups` 를 다른 곳(학교 백업 저장소, NAS 등)에도 주기적으로 복사해 두세요.
+- 백업 파일은 관리자 비밀번호 해시와 작성자 정보를 담고 있어 root 만 읽을 수 있습니다(폴더 700, 파일 600). 복사할 때는 `sudo` 를 쓰고, 복사한 곳도 외부에 공개되지 않게 관리하세요.
+- 지금 바로 백업: `docker compose exec backup /bin/sh /backup.sh now`
+
+복구(예: 2027년 1월 1일 3시 백업으로 되돌리기):
+```bash
+docker compose stop backend
+# DB: 기존 내용을 지우고 백업으로 되돌림
+docker compose exec -T db dropdb -U gradschool gradschool
+docker compose exec -T db createdb -U gradschool gradschool
+docker compose exec -T backup pg_restore --no-owner -d gradschool /backups/db-20270101-0300.dump
+# 업로드 파일
+docker run --rm -v gradschool_uploads:/data/uploads -v "$PWD/backups:/backups" alpine \
+  tar -xzf /backups/uploads-20270101-0300.tar.gz -C /data
+docker compose start backend
+```
+
+### 인터넷이 막힌 서버
+빌드에는 npm, Gradle, Docker Hub 접속이 필요합니다. 서버가 밖으로 나갈 수 없으면 다른 PC 에서 이미지를 만들어 옮깁니다.
+```bash
+# 인터넷이 되는 PC
+docker compose build
+docker pull postgres:16-alpine
+docker save gradschool/web gradschool/backend postgres:16-alpine | gzip > gradschool-images.tar.gz
+# 학교 서버 (저장소 파일과 함께 복사한 뒤)
+docker load < gradschool-images.tar.gz
+docker compose up -d --no-build
+```
+
+### 알아 둘 점
+- 파일당 업로드 한도는 5MB 입니다.
+- HTTPS 포트를 443 이 아닌 값으로 바꾸면 HTTP→HTTPS 이동 주소에 포트가 붙지 않으니, 그런 경우 앞단 프록시에서 HTTPS 를 처리하세요.
+
+## 시연 서버 (Vercel + Render + Neon)
+학교 서버 이전 전 시연용입니다. `frontend/vercel.json` 이 `/api`, `/uploads` 를 Render 백엔드로 넘깁니다. 무료 호스팅은 디스크가 휘발성이라 `UPLOAD_DIR` 을 비워 두고 업로드 파일을 DB 에 저장합니다.

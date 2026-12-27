@@ -1,0 +1,144 @@
+package com.gradschool;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** 견적 항목(관리자 인증, 게시판 권한, 업로드·첨부, 공통 오류 응답)을 실제 HTTP 흐름으로 확인한다. */
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:apitest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "app.admin-username=admin", "app.admin-password=test-admin-pw"})
+@AutoConfigureMockMvc
+class ApiTest {
+    @TempDir static Path uploads;
+
+    @DynamicPropertySource
+    static void props(DynamicPropertyRegistry r) { r.add("app.upload-dir", () -> uploads.toString()); }
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    String token;
+
+    @BeforeEach
+    void login() throws Exception {
+        token = read(post("/api/auth/login").contentType("application/json")
+                .content("{\"username\":\"admin\",\"password\":\"test-admin-pw\"}")).get("token").asText();
+    }
+
+    @Test
+    void 잘못된_비밀번호로는_로그인할_수_없다() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                        .content("{\"username\":\"admin\",\"password\":\"wrong\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("아이디 또는 비밀번호가 올바르지 않습니다."));
+    }
+
+    @Test
+    void 관리자_API는_로그인이_필요하다() throws Exception {
+        mvc.perform(get("/api/admin/members")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/members").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 방문자는_QnA만_쓰고_자기_비밀번호로만_지운다() throws Exception {
+        mvc.perform(post("/api/posts").contentType("application/json")
+                        .content(body(Map.of("category", "NOTICE", "title", "t", "content", "c", "author", "a", "password", "1234"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/posts").contentType("application/json")
+                        .content(body(Map.of("category", "FREE", "title", "t", "content", "c", "author", "a", "password", "1234"))))
+                .andExpect(status().isBadRequest());
+
+        long id = read(post("/api/posts").contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "질문", "content", "내용", "author", "방문자", "password", "1234"))))
+                .get("id").asLong();
+        mvc.perform(delete("/api/posts/" + id).header("X-Password", "0000")).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/posts/" + id).header("X-Password", "1234")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 자료실_첨부파일은_디스크에_저장되고_원래_이름으로_내려받는다() throws Exception {
+        byte[] pdf = "%PDF-1.4 test".getBytes();
+        JsonNode up = read(multipart("/api/admin/files")
+                .file(new MockMultipartFile("file", "모집요강.pdf", "application/pdf", pdf))
+                .header("Authorization", "Bearer " + token));
+        String url = up.get("url").asText();
+        assertThat(up.get("name").asText()).isEqualTo("모집요강.pdf");
+        assertThat(Files.readAllBytes(uploads.resolve(url.substring("/uploads/".length())))).isEqualTo(pdf);
+
+        long id = read(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("category", "ARCHIVE", "title", "모집요강", "content", "첨부 참고", "author", "관리자",
+                        "attachmentUrls", new String[]{url})))).get("id").asLong();
+        mvc.perform(get("/api/posts/" + id))
+                .andExpect(jsonPath("$.attachments[0].name").value("모집요강.pdf"))
+                .andExpect(jsonPath("$.attachments[0].size").value(pdf.length));
+        mvc.perform(get(url))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("attachment")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(pdf));
+    }
+
+    @Test
+    void 허용하지_않는_형식과_없는_첨부는_거부한다() throws Exception {
+        mvc.perform(multipart("/api/admin/files")
+                        .file(new MockMultipartFile("file", "run.exe", "application/octet-stream", new byte[]{1}))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content(body(Map.of("category", "ARCHIVE", "title", "t", "content", "c", "author", "관리자",
+                                "attachmentUrls", new String[]{"/uploads/00000000-0000-0000-0000-000000000000"}))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 관리자는_댓글을_모아_보고_글을_상단에_고정한다() throws Exception {
+        long id = read(post("/api/posts").contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "질문2", "content", "내용", "author", "방문자", "password", "1234"))))
+                .get("id").asLong();
+        mvc.perform(post("/api/posts/" + id + "/comments").contentType("application/json")
+                .content(body(Map.of("author", "댓글러", "password", "1234", "content", "댓글입니다")))).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/admin/comments").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.content[0].postTitle").value("질문2"))
+                .andExpect(jsonPath("$.content[0].content").value("댓글입니다"));
+        mvc.perform(put("/api/admin/posts/" + id + "/pinned").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content("{\"pinned\":true}")).andExpect(status().isOk());
+        mvc.perform(get("/api/posts/" + id)).andExpect(jsonPath("$.pinned").value(true));
+    }
+
+    @Test
+    void 잘못된_요청에도_공통_형식의_오류를_준다() throws Exception {
+        mvc.perform(get("/api/posts").param("category", "NOPE"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").exists());
+        mvc.perform(post("/api/posts").contentType("application/json").content("{broken"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").exists());
+        mvc.perform(get("/api/posts/999999")).andExpect(status().isNotFound());
+    }
+
+    private String body(Object o) throws Exception { return json.writeValueAsString(o); }
+
+    private JsonNode read(RequestBuilder rb) throws Exception {
+        ResultActions r = mvc.perform(rb).andExpect(status().is2xxSuccessful());
+        return json.readTree(r.andReturn().getResponse().getContentAsByteArray());
+    }
+}

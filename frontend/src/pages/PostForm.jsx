@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
-import { CATEGORIES, findCategory, isAdminNow } from './boardUtil.js'
+import { ATTACHABLE, CATEGORIES, findCategory, fmtSize, isAdminNow } from './boardUtil.js'
 
 export default function PostForm() {
   const { id } = useParams()
@@ -15,11 +15,12 @@ export default function PostForm() {
   const [f, setF] = useState({
     category: old?.category || (wanted && (admin || !wanted.adminOnly) ? wanted.key : 'QNA'),
     title: old?.title || '', content: old?.content || '', author: old?.author || '',
-    password: '', pinned: old?.pinned || false, imageUrls: old?.imageUrls || [],
+    password: '', pinned: old?.pinned || false, imageUrls: old?.imageUrls || [], attachments: old?.attachments || [],
   })
   const [err, setErr] = useState('')
   const [uploading, setUploading] = useState(false)
   const isGallery = f.category === 'GALLERY'
+  const canAttach = ATTACHABLE.includes(f.category)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   if (editing && !old) { // 새로고침 등으로 비밀번호 상태가 사라진 경우
@@ -38,6 +39,20 @@ export default function PostForm() {
       }
     } catch (e2) { setErr(e2.message) } finally { setUploading(false) }
   }
+  const attach = async (e) => {
+    const files = [...e.target.files]
+    e.target.value = ''
+    setErr(''); setUploading(true)
+    try {
+      for (const file of files) {
+        if (file.size > 5 * 1048576) throw new Error(`'${file.name}'은(는) 5MB를 넘어 올릴 수 없습니다.`)
+        const form = new FormData(); form.append('file', file)
+        const a = await api('/admin/files', { method: 'POST', form })
+        setF((p) => ({ ...p, attachments: [...p.attachments, a] }))
+      }
+    } catch (e2) { setErr(e2.message) } finally { setUploading(false) }
+  }
+  const removeAttachment = (url) => setF((p) => ({ ...p, attachments: p.attachments.filter((a) => a.url !== url) }))
   const removeImage = (url) => setF((p) => ({ ...p, imageUrls: p.imageUrls.filter((u) => u !== url) }))
 
   const submit = async (e) => {
@@ -45,12 +60,13 @@ export default function PostForm() {
     setErr('')
     if (isGallery && !f.imageUrls.length) return setErr('사진을 1장 이상 첨부해 주세요.')
     const imageUrls = isGallery ? f.imageUrls : []
+    const attachmentUrls = canAttach ? f.attachments.map((a) => a.url) : []
     try {
       if (editing) {
-        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned, imageUrls } })
+        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned, imageUrls, attachmentUrls } })
         nav(`/board/${id}`)
       } else {
-        const r = await api('/posts', { method: 'POST', body: { ...f, imageUrls, password: f.password || undefined, author: f.author || '관리자' } })
+        const r = await api('/posts', { method: 'POST', body: { ...f, attachments: undefined, imageUrls, attachmentUrls, password: f.password || undefined, author: f.author || '관리자' } })
         nav(`/board/${r.id}`)
       }
     } catch (e2) { setErr(e2.message) }
@@ -83,6 +99,20 @@ export default function PostForm() {
             <ul>
               {f.imageUrls.map((u, i) => (
                 <li key={u}><img src={u} alt={`첨부 사진 ${i + 1}`} /><button type="button" onClick={() => removeImage(u)}>삭제</button></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {admin && canAttach && (
+          <div className="files">
+            <label className="btn btn--line">
+              {uploading ? '업로드 중' : '첨부파일 추가'}
+              <input type="file" accept=".pdf,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,image/*" multiple hidden disabled={uploading} onChange={attach} />
+            </label>
+            <span className="note">pdf, 한글, 오피스, zip, 이미지 · 파일당 5MB, 최대 10개</span>
+            <ul>
+              {f.attachments.map((a) => (
+                <li key={a.url}>{a.name} <small>{fmtSize(a.size)}</small><button type="button" onClick={() => removeAttachment(a.url)}>삭제</button></li>
               ))}
             </ul>
           </div>

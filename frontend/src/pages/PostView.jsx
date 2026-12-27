@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
-import { boardPath, catLabel, fmtDate, isAdminNow } from './boardUtil.js'
+import { boardPath, catLabel, fmtDate, fmtSize, isAdminNow } from './boardUtil.js'
 
 export default function PostView() {
   const { id } = useParams()
@@ -55,6 +55,13 @@ export default function PostView() {
         {post.imageUrls.map((u, i) => <img key={u} src={u} alt={`${post.title} 사진 ${i + 1}`} />)}
         {post.content}
       </div>
+      {post.attachments?.length > 0 && (
+        <ul className="attach" aria-label="첨부파일">
+          {post.attachments.map((a) => (
+            <li key={a.url}><a href={a.url} download={a.name}>{a.name}</a> <small>{fmtSize(a.size)}</small></li>
+          ))}
+        </ul>
+      )}
       <div className="post__actions">
         <Link to={boardPath(post.category)} className="btn btn--dark">목록</Link>
         <button className="btn btn--line" onClick={editPost}>수정</button>

@@ -387,3 +387,21 @@ input[type=checkbox] { width: auto; }
 .photos ul { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .photos img { width: 140px; height: 105px; object-fit: cover; }
 .photos button { font-size: 14px; text-decoration: underline; color: var(--gray); }
+
+/* 첨부파일, 관리자 게시판 관리 */
+.files .note { margin-left: 12px; font-size: 15px; }
+.files ul, .attach { display: grid; gap: 8px; }
+.files ul { margin-top: 12px; }
+.files li, .attach li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.files small, .attach small { color: var(--gray); font-size: 14px; }
+.files button { font-size: 14px; text-decoration: underline; color: var(--gray); }
+.attach { margin: -8px 0 24px; padding: 16px 20px; background: var(--bg-gray); }
+.attach a { color: var(--navy); font-weight: 600; text-decoration: underline; word-break: break-all; }
+.blist__file { font-style: normal; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--gray); font-size: 13px; vertical-align: 2px; }
+.adminBtns { margin: 0 0 32px; }
+.adminSec { margin-bottom: 56px; }
+.adminSec h2 { font-size: 22px; font-weight: 700; margin-bottom: 16px; }
+.adminSec .searchbar select { flex: 0 0 auto; width: 200px; padding: 0 12px; border: 1px solid var(--line); }
+.tableWrap .table { min-width: 640px; }
+@media (max-width: 640px) { .adminSec .searchbar select { width: 100%; } .adminSec .searchbar { flex-wrap: wrap; } }
+.table__text { max-width: 360px; word-break: break-word; }
