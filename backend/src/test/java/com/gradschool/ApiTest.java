@@ -157,6 +157,22 @@ class ApiTest {
                 .andExpect(jsonPath("$.comments[0].content").value("답변드립니다"));
     }
 
+
+    @Test
+    void 비밀번호를_10번_틀리면_10분간_잠긴다() throws Exception {
+        long id = read(post("/api/posts").contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "잠금 확인", "content", "비밀", "author", "a",
+                        "password", "2468", "secret", true)))).get("id").asLong();
+        for (int i = 0; i < 10; i++)
+            mvc.perform(get("/api/posts/" + id).header("X-Password", "000" + i)).andExpect(status().isForbidden());
+        // 잠긴 동안에는 맞는 비밀번호도, 수정·삭제도 받지 않는다
+        mvc.perform(get("/api/posts/" + id).header("X-Password", "2468"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("비밀번호를 여러 번 틀렸습니다. 10분 뒤에 다시 시도해 주세요."));
+        mvc.perform(delete("/api/posts/" + id).header("X-Password", "2468")).andExpect(status().isTooManyRequests());
+        // 관리자는 영향을 받지 않는다
+        mvc.perform(get("/api/posts/" + id).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+    }
     @Test
     void 비밀글은_QnA에만_적용된다() throws Exception {
         long id = read(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")

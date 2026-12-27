@@ -62,9 +62,11 @@ public class PostController {
     private final CommentRepository comments;
     private final PasswordEncoder encoder;
     private final FileStorage storage;
+    private final PasswordAttempts attempts;
 
-    public PostController(PostRepository posts, CommentRepository comments, PasswordEncoder encoder, FileStorage storage) {
-        this.posts = posts; this.comments = comments; this.encoder = encoder; this.storage = storage;
+    public PostController(PostRepository posts, CommentRepository comments, PasswordEncoder encoder, FileStorage storage,
+                          PasswordAttempts attempts) {
+        this.posts = posts; this.comments = comments; this.encoder = encoder; this.storage = storage; this.attempts = attempts;
     }
 
     @GetMapping
@@ -119,7 +121,7 @@ public class PostController {
     @Transactional
     public void update(@PathVariable Long id, @Valid @RequestBody PostUpdate r, Authentication auth) {
         Post p = find(id);
-        authorize(auth, r.password(), p.getPasswordHash());
+        authorize(auth, r.password(), p.getPasswordHash(), "post:" + id);
         p.setTitle(r.title().trim()); p.setContent(r.content());
         if (isAdmin(auth) && r.pinned() != null) p.setPinned(r.pinned());
         if (r.secret() != null) applySecret(p, r.secret());
@@ -133,7 +135,7 @@ public class PostController {
     public void delete(@PathVariable Long id, @RequestHeader(value = "X-Password", required = false) String password,
                        Authentication auth) {
         Post p = find(id);
-        authorize(auth, password, p.getPasswordHash());
+        authorize(auth, password, p.getPasswordHash(), "post:" + id);
         posts.delete(p);
     }
 
@@ -161,7 +163,7 @@ public class PostController {
                               @RequestHeader(value = "X-Password", required = false) String password, Authentication auth) {
         Comment c = comments.findById(commentId).filter(x -> x.getPost().getId().equals(id))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        authorize(auth, password, c.getPasswordHash());
+        authorize(auth, password, c.getPasswordHash(), "comment:" + commentId);
         comments.delete(c);
     }
 
@@ -173,8 +175,10 @@ public class PostController {
     /** 비밀글은 관리자이거나 글 비밀번호가 맞을 때만 열람·댓글을 허용한다. */
     private void checkSecret(Post p, String rawPassword, Authentication auth) {
         if (!p.isSecret() || isAdmin(auth)) return;
-        if (rawPassword == null || rawPassword.isBlank() || !encoder.matches(rawPassword, p.getPasswordHash()))
+        if (rawPassword == null || rawPassword.isBlank())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비밀글입니다. 작성할 때 입력한 비밀번호를 입력해 주세요.");
+        if (!matches(rawPassword, p.getPasswordHash(), "post:" + p.getId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비밀번호가 일치하지 않습니다.");
     }
 
     /** 사진은 갤러리에만 붙으며 1장 이상 필요하다. 수정 요청에서 생략(null)하면 기존 사진을 유지한다. */
@@ -204,9 +208,17 @@ public class PostController {
         return a != null && a.getAuthorities().stream().anyMatch(g -> g.getAuthority().equals("ROLE_ADMIN"));
     }
 
-    private void authorize(Authentication auth, String rawPassword, String hash) {
+    private void authorize(Authentication auth, String rawPassword, String hash, String key) {
         if (isAdmin(auth)) return;
-        if (rawPassword == null || rawPassword.isBlank() || hash == null || !encoder.matches(rawPassword, hash))
+        if (rawPassword == null || rawPassword.isBlank() || hash == null || !matches(rawPassword, hash, key))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비밀번호가 일치하지 않습니다.");
+    }
+
+    /** 비밀번호 확인. 틀린 횟수를 대상(글·댓글)별로 세어 반복 시도를 막는다. */
+    private boolean matches(String rawPassword, String hash, String key) {
+        attempts.checkNotLocked(key);
+        boolean ok = encoder.matches(rawPassword, hash);
+        if (ok) attempts.succeed(key); else attempts.fail(key);
+        return ok;
     }
 }
