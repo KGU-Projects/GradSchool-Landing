@@ -1,5 +1,8 @@
 package com.gradschool.post;
 
+import com.gradschool.content.FileStorage;
+import com.gradschool.content.UploadedFile;
+import com.gradschool.post.Post.Category;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,37 +32,43 @@ import java.util.UUID;
 @RequestMapping("/api/posts")
 public class PostController {
     private static final String UPLOAD_URL = "/uploads/[0-9a-fA-F-]{36}";
-    private static final Set<Post.Category> ADMIN_ONLY =
-            Set.of(Post.Category.NOTICE, Post.Category.ARCHIVE, Post.Category.GALLERY);
+    private static final Set<Category> ADMIN_ONLY = Set.of(Category.NOTICE, Category.ARCHIVE, Category.GALLERY);
+    /** 첨부파일을 붙일 수 있는 분류 */
+    private static final Set<Category> ATTACHABLE = Set.of(Category.NOTICE, Category.ARCHIVE);
 
-    record PostSummary(Long id, Post.Category category, String title, String author, boolean pinned,
-                       int viewCount, long commentCount, LocalDateTime createdAt, String thumbnailUrl) {}
+    record PostSummary(Long id, Category category, String title, String author, boolean pinned,
+                       int viewCount, long commentCount, LocalDateTime createdAt, String thumbnailUrl,
+                       int attachmentCount) {}
     record CommentView(Long id, String author, String content, LocalDateTime createdAt) {}
-    record PostDetail(Long id, Post.Category category, String title, String content, String author, boolean pinned,
+    record AttachmentView(String url, String name, long size) {}
+    record PostDetail(Long id, Category category, String title, String content, String author, boolean pinned,
                       int viewCount, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> imageUrls,
-                      List<CommentView> comments) {}
+                      List<AttachmentView> attachments, List<CommentView> comments) {}
 
-    record PostCreate(@NotNull Post.Category category, @NotBlank @Size(max = 150) String title,
+    record PostCreate(@NotNull Category category, @NotBlank @Size(max = 150) String title,
                       @NotBlank @Size(max = 20000) String content, @NotBlank @Size(max = 30) String author,
                       @Size(min = 4, max = 50) String password, Boolean pinned,
-                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls) {}
+                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls,
+                      @Size(max = 10) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> attachmentUrls) {}
     record PostUpdate(@NotBlank @Size(max = 150) String title, @NotBlank @Size(max = 20000) String content,
                       @Size(min = 4, max = 50) String password, Boolean pinned,
-                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls) {}
+                      @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls,
+                      @Size(max = 10) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> attachmentUrls) {}
     record CommentCreate(@NotBlank @Size(max = 30) String author, @Size(min = 4, max = 50) String password,
                          @NotBlank @Size(max = 1000) String content) {}
 
     private final PostRepository posts;
     private final CommentRepository comments;
     private final PasswordEncoder encoder;
+    private final FileStorage storage;
 
-    public PostController(PostRepository posts, CommentRepository comments, PasswordEncoder encoder) {
-        this.posts = posts; this.comments = comments; this.encoder = encoder;
+    public PostController(PostRepository posts, CommentRepository comments, PasswordEncoder encoder, FileStorage storage) {
+        this.posts = posts; this.comments = comments; this.encoder = encoder; this.storage = storage;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public Page<PostSummary> list(@RequestParam(required = false) Post.Category category,
+    public Page<PostSummary> list(@RequestParam(required = false) Category category,
                                   @RequestParam(required = false) String q,
                                   @RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "10") int size) {
@@ -68,7 +77,7 @@ public class PostController {
         return posts.search(category, query, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50)))
                 .map(p -> new PostSummary(p.getId(), p.getCategory(), p.getTitle(), p.getAuthor(), p.isPinned(),
                         p.getViewCount(), comments.countByPostId(p.getId()), p.getCreatedAt(),
-                        p.getImageUrls().isEmpty() ? null : p.getImageUrls().getFirst()));
+                        p.getImageUrls().isEmpty() ? null : p.getImageUrls().getFirst(), p.getAttachments().size()));
     }
 
     @GetMapping("/{id}")
@@ -78,6 +87,7 @@ public class PostController {
         posts.increaseView(id);
         return new PostDetail(p.getId(), p.getCategory(), p.getTitle(), p.getContent(), p.getAuthor(), p.isPinned(),
                 p.getViewCount() + 1, p.getCreatedAt(), p.getUpdatedAt(), List.copyOf(p.getImageUrls()),
+                p.getAttachments().stream().map(a -> new AttachmentView(a.getUrl(), a.getName(), a.getSize())).toList(),
                 p.getComments().stream().map(c -> new CommentView(c.getId(), c.getAuthor(), c.getContent(), c.getCreatedAt())).toList());
     }
 
@@ -85,7 +95,7 @@ public class PostController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Long> create(@Valid @RequestBody PostCreate r, Authentication auth) {
         boolean admin = isAdmin(auth);
-        if (r.category() == Post.Category.FREE)
+        if (r.category() == Category.FREE)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "자유게시판은 운영하지 않습니다.");
         if ((ADMIN_ONLY.contains(r.category()) || Boolean.TRUE.equals(r.pinned())) && !admin)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "새소식·자료실·갤러리와 상단 고정은 관리자만 작성할 수 있습니다.");
@@ -97,6 +107,7 @@ public class PostController {
         p.setPasswordHash(encoder.encode(admin ? UUID.randomUUID().toString() : r.password()));
         p.setPinned(admin && Boolean.TRUE.equals(r.pinned()));
         applyImages(p, r.imageUrls());
+        applyAttachments(p, r.attachmentUrls());
         return Map.of("id", posts.save(p).getId());
     }
 
@@ -108,6 +119,7 @@ public class PostController {
         p.setTitle(r.title().trim()); p.setContent(r.content());
         if (isAdmin(auth) && r.pinned() != null) p.setPinned(r.pinned());
         applyImages(p, r.imageUrls());
+        applyAttachments(p, r.attachmentUrls());
         p.setUpdatedAt(LocalDateTime.now());
     }
 
@@ -147,10 +159,21 @@ public class PostController {
 
     /** 사진은 갤러리에만 붙으며 1장 이상 필요하다. 수정 요청에서 생략(null)하면 기존 사진을 유지한다. */
     private void applyImages(Post p, List<String> urls) {
-        if (p.getCategory() != Post.Category.GALLERY) return;
+        if (p.getCategory() != Category.GALLERY) return;
         if (urls != null) p.setImageUrls(urls);
         if (p.getImageUrls().isEmpty())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진을 1장 이상 첨부해 주세요.");
+    }
+
+    /** 첨부파일은 새소식·자료실에만 붙는다. 이름과 크기는 업로드 기록에서 가져온다. 생략(null)하면 기존 첨부를 유지한다. */
+    private void applyAttachments(Post p, List<String> urls) {
+        if (!ATTACHABLE.contains(p.getCategory()) || urls == null) return;
+        p.setAttachments(urls.stream().distinct().map(u -> {
+            UploadedFile f = storage.info(u.substring("/uploads/".length()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "첨부파일을 찾을 수 없습니다. 다시 올려 주세요."));
+            String name = f.getOriginalName() == null || f.getOriginalName().isBlank() ? "첨부파일" : f.getOriginalName();
+            return new Attachment(u, name, f.getSize() == null ? 0 : f.getSize());
+        }).toList());
     }
 
     private Post find(Long id) {

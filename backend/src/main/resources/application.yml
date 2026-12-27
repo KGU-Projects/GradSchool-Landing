@@ -21,6 +21,8 @@ app:
   admin-username: ${ADMIN_USERNAME:admin}
   admin-password: ${ADMIN_PASSWORD:admin1234}
   cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  # 비워 두면 업로드 파일을 DB 에 저장한다(무료 호스팅용). 학교 서버(Docker)는 볼륨 경로를 지정한다.
+  upload-dir: ${UPLOAD_DIR:}
 server:
   port: ${PORT:8080}
   shutdown: graceful
