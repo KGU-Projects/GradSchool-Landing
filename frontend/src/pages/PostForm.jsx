@@ -15,7 +15,7 @@ export default function PostForm() {
   const [f, setF] = useState({
     category: old?.category || (wanted && (admin || !wanted.adminOnly) ? wanted.key : 'QNA'),
     title: old?.title || '', content: old?.content || '', author: old?.author || '',
-    password: '', pinned: old?.pinned || false, imageUrls: old?.imageUrls || [], attachments: old?.attachments || [],
+    password: '', pinned: old?.pinned || false, imageUrls: old?.imageUrls || [], attachments: old?.attachments || [], secret: old?.secret || false,
   })
   const [err, setErr] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -63,11 +63,11 @@ export default function PostForm() {
     const attachmentUrls = canAttach ? f.attachments.map((a) => a.url) : []
     try {
       if (editing) {
-        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned, imageUrls, attachmentUrls } })
-        nav(`/board/${id}`)
+        await api(`/posts/${id}`, { method: 'PUT', body: { title: f.title, content: f.content, password: state.password || undefined, pinned: f.pinned, imageUrls, attachmentUrls, secret: f.secret } })
+        nav(`/board/${id}`, { state: { password: state.password || '' } })
       } else {
         const r = await api('/posts', { method: 'POST', body: { ...f, attachments: undefined, imageUrls, attachmentUrls, password: f.password || undefined, author: f.author || '관리자' } })
-        nav(`/board/${r.id}`)
+        nav(`/board/${r.id}`, { state: { password: f.password || '' } })
       }
     } catch (e2) { setErr(e2.message) }
   }
@@ -116,6 +116,9 @@ export default function PostForm() {
               ))}
             </ul>
           </div>
+        )}
+        {f.category === 'QNA' && (
+          <label className="check"><input type="checkbox" checked={f.secret} onChange={set('secret')} /> 비밀글 <small>작성자(비밀번호)와 관리자만 내용을 볼 수 있습니다</small></label>
         )}
         {admin && <label className="check"><input type="checkbox" checked={f.pinned} onChange={set('pinned')} /> 상단 고정</label>}
         {err && <p className="err">{err}</p>}

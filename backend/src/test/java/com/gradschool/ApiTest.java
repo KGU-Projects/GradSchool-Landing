@@ -21,6 +21,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -126,6 +127,43 @@ class ApiTest {
         mvc.perform(get("/api/posts/" + id)).andExpect(jsonPath("$.pinned").value(true));
     }
 
+
+    @Test
+    void 비밀글은_작성자_비밀번호나_관리자만_본다() throws Exception {
+        long id = read(post("/api/posts").contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "학비 문의", "content", "회사 이름은 비밀입니다",
+                        "author", "재직자", "password", "5678", "secret", true)))).get("id").asLong();
+
+        mvc.perform(get("/api/posts").param("category", "QNA").param("q", "학비 문의"))
+                .andExpect(jsonPath("$.content[0].title").value("학비 문의"))
+                .andExpect(jsonPath("$.content[0].secret").value(true))
+                .andExpect(content().string(not(containsString("회사 이름은"))));
+        mvc.perform(get("/api/posts").param("q", "회사 이름")).andExpect(jsonPath("$.totalElements").value(0));
+
+        mvc.perform(get("/api/posts/" + id)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/posts/" + id).header("X-Password", "0000")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/posts/" + id).header("X-Password", "5678"))
+                .andExpect(jsonPath("$.content").value("회사 이름은 비밀입니다"));
+        mvc.perform(get("/api/posts/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.secret").value(true));
+
+        String comment = body(Map.of("author", "남", "password", "1111", "content", "엿보기"));
+        mvc.perform(post("/api/posts/" + id + "/comments").contentType("application/json").content(comment))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/posts/" + id + "/comments").header("Authorization", "Bearer " + token)
+                        .contentType("application/json").content(body(Map.of("author", "관리자", "content", "답변드립니다"))))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/posts/" + id).header("X-Password", "5678"))
+                .andExpect(jsonPath("$.comments[0].content").value("답변드립니다"));
+    }
+
+    @Test
+    void 비밀글은_QnA에만_적용된다() throws Exception {
+        long id = read(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("category", "NOTICE", "title", "공지", "content", "c", "author", "관리자", "secret", true))))
+                .get("id").asLong();
+        mvc.perform(get("/api/posts/" + id)).andExpect(status().isOk()).andExpect(jsonPath("$.secret").value(false));
+    }
     @Test
     void 잘못된_요청에도_공통_형식의_오류를_준다() throws Exception {
         mvc.perform(get("/api/posts").param("category", "NOPE"))

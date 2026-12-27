@@ -17,6 +17,8 @@ public class Post {
     @Column(nullable = false) private String author;
     @Column(nullable = false) private String passwordHash;   // 익명 작성자 수정/삭제용 (관리자 글은 빈 값)
     private boolean pinned;
+    /** Q&A 비밀글: 내용과 댓글은 작성자(글 비밀번호)와 관리자만 본다. 기존 글이 있는 DB 에도 컬럼을 추가할 수 있게 기본값을 둔다. */
+    @Column(columnDefinition = "boolean default false not null") private boolean secret;
     private int viewCount;
     @Column(nullable = false) private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt;
@@ -51,6 +53,8 @@ public class Post {
     public void setPasswordHash(String v) { passwordHash = v; }
     public boolean isPinned() { return pinned; }
     public void setPinned(boolean v) { pinned = v; }
+    public boolean isSecret() { return secret; }
+    public void setSecret(boolean v) { secret = v; }
     public int getViewCount() { return viewCount; }
     public void setViewCount(int v) { viewCount = v; }
     public LocalDateTime getCreatedAt() { return createdAt; }

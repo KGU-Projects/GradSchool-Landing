@@ -54,7 +54,7 @@ function Posts() {
           {data?.content.map((p) => (
             <tr key={p.id}>
               <td>{p.category === 'FREE' ? '자유게시판' : catLabel(p.category)}</td>
-              <td><Link to={`/board/${p.id}`}>{p.pinned && '[고정] '}{p.title}</Link>{p.commentCount > 0 && ` [${p.commentCount}]`}</td>
+              <td><Link to={`/board/${p.id}`}>{p.pinned && '[고정] '}{p.secret && '[비밀] '}{p.title}</Link>{p.commentCount > 0 && ` [${p.commentCount}]`}</td>
               <td>{p.author}</td><td>{fmtDate(p.createdAt)}</td>
               <td className="table__act"><button onClick={() => pin(p)}>{p.pinned ? '고정 해제' : '상단 고정'}</button><button onClick={() => remove(p)}>삭제</button></td>
             </tr>
