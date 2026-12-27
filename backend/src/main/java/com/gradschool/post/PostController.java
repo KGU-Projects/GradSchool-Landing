@@ -216,9 +216,9 @@ public class PostController {
 
     /** 비밀번호 확인. 틀린 횟수를 대상(글·댓글)별로 세어 반복 시도를 막는다. */
     private boolean matches(String rawPassword, String hash, String key) {
-        attempts.checkNotLocked(key);
+        attempts.acquire(key);
         boolean ok = encoder.matches(rawPassword, hash);
-        if (ok) attempts.succeed(key); else attempts.fail(key);
+        if (ok) attempts.succeed(key);
         return ok;
     }
 }
