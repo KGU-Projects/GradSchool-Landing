@@ -32,10 +32,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .gnb > ul > li > a { position: relative; display: block; padding: 26px 18px; font-weight: 600; font-size: 17px; white-space: nowrap; }
 .gnb > ul > li > a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--yellow); transform: scaleX(0); transform-origin: left; }
 .gnb > ul > li:hover > a::after, .gnb > ul > li > a[aria-current]::after { transform: none; }
-.gnb__sub { position: absolute; top: 100%; left: 0; min-width: 100%; padding: 10px 0; background: var(--white); color: var(--black); border-top: 4px solid var(--yellow); box-shadow: 0 12px 28px rgba(0,38,79,.16); visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
-.gnb li:hover > .gnb__sub, .gnb li:focus-within > .gnb__sub { visibility: visible; opacity: 1; }
-.gnb__sub a { display: block; padding: 9px 18px; white-space: nowrap; }
-.gnb__sub a:hover { background: var(--accent-soft); color: var(--navy); }
+/* 메뉴에 마우스를 올리거나 키보드로 들어가면 모든 하위 메뉴가 넓은 판에 한꺼번에 펼쳐진다 */
+.head::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: var(--mega-h); background: var(--white); border-top: 1px solid var(--line); box-shadow: 0 16px 28px rgba(0,38,79,.12); visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
+.head { --mega-h: 210px; }
+.head.is-mega::after { visibility: visible; opacity: 1; }
+.gnb__sub { position: absolute; top: 100%; left: 0; right: 0; z-index: 1; min-height: var(--mega-h); padding: 18px 0; color: var(--black); text-align: center; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
+.is-mega .gnb__sub { visibility: visible; opacity: 1; }
+.gnb > ul > li:hover > .gnb__sub { background: var(--bg-gray); }
+.gnb__sub a { display: block; padding: 8px 10px; color: var(--gray); font-size: 16px; white-space: nowrap; }
+.gnb__sub a:hover, .gnb__sub a:focus-visible { color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .burger { display: none; width: 44px; height: 44px; position: relative; }
 .burger i { position: absolute; left: 9px; right: 9px; height: 2px; background: currentColor; transition: transform .25s; }
 .burger i:first-child { top: 16px; } .burger i:last-child { top: 26px; }
@@ -285,6 +290,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .copy { display: flex; justify-content: space-between; gap: 16px; margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.2); font-size: 14px; }
 
 @media (max-width: 1180px) {
+  .head::after { display: none; }
   .burger { display: block; }
   .gnb { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 100%); overflow-y: auto; background: var(--white); border-top: 1px solid var(--line); padding-bottom: 24px; }
   .is-open .gnb { display: block; height: calc(100dvh - 84px); max-height: none; }
@@ -293,8 +299,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .gnb > ul > li > a { padding: 4px 0; font-size: 19px; }
   .gnb > ul > li > a::after { display: none; }
   .gnb > ul > li > a[aria-current] { color: var(--navy); }
-  .gnb__sub { position: static; visibility: visible; opacity: 1; display: flex; flex-wrap: wrap; gap: 0 20px; padding: 0; border: 0; box-shadow: none; }
-  .gnb__sub a { padding: 8px 0; color: var(--gray); }
+  .gnb__sub { position: static; min-height: 0; visibility: visible; opacity: 1; display: flex; flex-wrap: wrap; gap: 0 20px; padding: 0; border: 0; box-shadow: none; text-align: left; }
+  .gnb > ul > li:hover > .gnb__sub { background: none; }
+  .gnb__sub a { padding: 8px 0; color: var(--gray); font-size: 16px; }
 }
 @media (max-width: 900px) {
   /* 좁은 화면: 왼쪽 하위 메뉴를 본문 위 가로 탭으로 */
@@ -515,9 +522,9 @@ input[type=checkbox] { width: auto; }
 .cform__group legend { padding: 0 8px; margin-left: -8px; color: var(--navy); font-size: 18px; font-weight: 700; }
 .cform__field { margin-bottom: 16px; }
 .cform__field label, .cform__label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
-.cform input, .cform textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); background: var(--white); font: inherit; font-size: 15.5px; line-height: 1.6; }
-.cform input:focus, .cform textarea:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
-.cform textarea { resize: vertical; }
+:is(.cform, .pedit) input, :is(.cform, .pedit) textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); background: var(--white); font: inherit; font-size: 15.5px; line-height: 1.6; }
+:is(.cform, .pedit) input:focus, :is(.cform, .pedit) textarea:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
+:is(.cform, .pedit) textarea { resize: vertical; }
 .cform__help { margin: -2px 0 8px; color: var(--gray); font-size: 14px; }
 .cform__field .cform__help { margin: 6px 0 0; }
 .cform__list { margin-bottom: 20px; }
@@ -550,4 +557,36 @@ input[type=checkbox] { width: auto; }
   .cform__menu button { white-space: nowrap; border-bottom: 0; }
   .cform__group { padding: 16px 14px 4px; }
     .cform__tools { align-self: flex-end; }
+}
+
+/* 페이지에서 바로 고치는 패널 (관리자 로그인 상태) */
+.pedit__open { position: fixed; right: 24px; bottom: 24px; z-index: 150; padding: 14px 22px; border-radius: 4px; background: var(--navy); color: var(--white); font-weight: 600; font-size: 16px; box-shadow: 0 6px 20px rgba(0, 54, 112, .3); }
+.pedit__open:hover { background: var(--navy-deep); }
+.pedit__open:focus-visible, .pedit__x:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.pedit { position: fixed; inset: 0 0 0 auto; z-index: 200; display: flex; flex-direction: column; width: 540px; max-width: 100%; background: var(--bg-gray); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, .08); }
+.pedit:focus { outline: none; }
+.pedit__head { display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; background: var(--navy); color: var(--white); }
+.pedit__head h2 { font-size: 20px; }
+.pedit__x { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 4px; color: var(--white); font-size: 14px; }
+.pedit__x:hover { background: var(--white); color: var(--navy); }
+.pedit__body { flex: 1; overflow-y: auto; padding: 18px 24px 8px; }
+.pedit__body > .cform__help { margin: 0 0 16px; }
+.pedit__body a { color: var(--navy); text-decoration: underline; }
+.pedit__part h3 { margin: 8px 0 12px; color: var(--navy); font-size: 18px; }
+.pedit .cform__group { padding: 16px 16px 4px; }
+.pedit .ctable__textarea { min-width: 220px; }
+.pedit .ctable__text, .pedit .ctable__url { min-width: 110px; }
+.pedit .cform__tools { flex-direction: column; }
+.pedit .cform__tools button { padding: 4px 8px; }
+.pedit__foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 24px; background: var(--white); border-top: 1px solid var(--line); }
+.pedit__foot .note { margin: 0 auto 0 0; }
+.pedit__foot .btn { padding: 10px 20px; font-size: 16px; }
+.pedit__foot .btn:disabled { opacity: .45; cursor: default; }
+@media (min-width: 1200px) {
+  .has-pedit body { margin-right: 540px; }
+  .has-pedit .head { right: 540px; }
+}
+/* 패널이 열려 좁아진 머리글에서 메뉴와 겹치지 않도록 센터 이름은 숨긴다 */
+@media (min-width: 1200px) and (max-width: 1799px) {
+  .has-pedit .logo span { display: none; }
 }

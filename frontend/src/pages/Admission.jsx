@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useSite } from '../SiteContext.jsx'
 import { Reveal } from '../Reveal.jsx'
 import { Block, InfoTable, SectionPage } from '../SubPage.jsx'
-import { useMagnetic, useStepsLine } from '../motion.js'
+import { useStepsLine } from '../motion.js'
 import { dot, roundStatus } from '../rounds.js'
 
 function Steps({ steps }) {
@@ -24,14 +24,13 @@ function Steps({ steps }) {
 
 export default function Admission() {
   const { admission: a, site } = useSite()
-  useMagnetic()
   return (
     <SectionPage path="/admission" image="/images/admission.webp" lead={a.lead} sections={{
       apply: () => (
         <>
           <Reveal as="p" className="lead">{a.requirement}</Reveal>
           <p className="btns">
-            <a className="btn btn--primary btn--mag" href={a.applyUrl} target="_blank" rel="noreferrer">원서접수 페이지 열기</a>
+            <a className="btn btn--primary" href={a.applyUrl} target="_blank" rel="noreferrer">원서접수 페이지 열기</a>
             <a className="btn btn--line" href={a.guideUrl} target="_blank" rel="noreferrer">모집요강 보기</a>
           </p>
           {a.eligibility && (

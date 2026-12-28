@@ -114,3 +114,32 @@ export const SECTIONS = [
     key: 'faq', label: '자주 묻는 질문', root: { type: 'list', label: '질문', itemLabel: '질문', fields: [t('q', '질문'), ta('a', '답변', { rows: 3 })] },
   },
 ]
+
+// 페이지의 '이 페이지 수정' 패널에서 보여 줄 칸. 주소마다 [{ key: 섹션, label, fields | root }].
+// 섹션 전체 값을 고치되 그 페이지에 보이는 칸만 보여 준다.
+const sec = (k) => SECTIONS.find((s) => s.key === k)
+const pick = (k, ...labels) => ({ key: k, label: sec(k).label, fields: sec(k).fields.filter((f) => labels.includes(f.label)) })
+const degreeFacts = sec('training').fields.find((f) => f.key === 'degree').fields.find((f) => f.key === 'facts')
+
+export const PAGE_EDITS = {
+  '/': [
+    { key: 'hero', label: '메인 배너', fields: sec('hero').fields },
+    { key: 'training', label: '과정 요약', fields: [{ type: 'group', key: 'degree', label: '메인 화면 과정 요약', fields: [degreeFacts] }] },
+    pick('admission', '메인 화면 입학 바로가기'),
+    { key: 'faq', label: '자주 묻는 질문', root: sec('faq').root },
+  ],
+  '/about/greeting': [pick('center', '메뉴 소개 문구', '인사말')],
+  '/about/organization': [pick('center', '메뉴 소개 문구', '조직도')],
+  '/about/location': [pick('center', '메뉴 소개 문구', '찾아오시는 길')],
+  '/work-learning/vision': [pick('dual', '메뉴 소개 문구', '비전 및 목표')],
+  '/work-learning/system': [pick('dual', '메뉴 소개 문구', '운영체계')],
+  '/training/degree': [pick('training', '메뉴 소개 문구', '석사학위과정')],
+  '/training/academic': [pick('training', '메뉴 소개 문구', '학사제도 안내')],
+  '/admission/apply': [pick('admission', '메뉴 소개 문구', '지원 안내')],
+  '/admission/schedule': [pick('admission', '메뉴 소개 문구', '전형일정')],
+  '/admission/documents': [pick('admission', '메뉴 소개 문구', '제출서류 및 문의')],
+  '/board': [
+    { key: 'site', label: '커뮤니티', fields: sec('site').fields.filter((f) => f.key === 'boardLead') },
+    { key: 'faq', label: '자주 묻는 질문', root: sec('faq').root },
+  ],
+}
