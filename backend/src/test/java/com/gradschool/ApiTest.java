@@ -241,6 +241,21 @@ class ApiTest {
     }
 
     @Test
+    void 밖에서_관리자_아이디로_틀려도_다른_곳의_관리자는_로그인한다() throws Exception {
+        String wrong = body(Map.of("username", "admin", "password", "wrong"));
+        for (int i = 0; i < 5; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.9").contentType("application/json").content(wrong))
+                    .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.9").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isTooManyRequests());
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.7").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+        // 너무 긴 아이디는 기록하지 않고 바로 거절한다
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content(body(Map.of("username", "x".repeat(65), "password", "p")))).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 비밀번호를_바꾸면_예전_로그인은_끊긴다() throws Exception {
         Thread.sleep(1100); // 토큰 발급 시각은 초 단위라, 기존 토큰과 변경 시각이 같은 초에 겹치지 않게 한다
         String fresh = read(put("/api/auth/password").header("Authorization", "Bearer " + token).contentType("application/json")

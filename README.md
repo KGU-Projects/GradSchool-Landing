@@ -113,7 +113,7 @@ docker compose restart backend
 ```
 
 ### 알아 둘 점
-- 보안 장치와 기록은 [docs/security.md](docs/security.md) 에 정리되어 있습니다. 관리자 로그인은 같은 아이디로 15분 안에 5번 틀리면 15분 동안 막히며, 백엔드를 다시 시작하면 풀립니다(`docker compose restart backend`).
+- 보안 장치와 기록은 [docs/security.md](docs/security.md) 에 정리되어 있습니다. 관리자 로그인은 같은 아이디로 같은 주소에서 15분 안에 5번(주소를 바꿔 가며 30번) 틀리면 15분 동안 막히며, 백엔드를 다시 시작하면 풀립니다(`docker compose restart backend`).
 - 파일당 업로드 한도는 20MB 입니다.
 - 같은 글·댓글의 비밀번호를 10분 안에 10번 틀리면 그 글은 10분 동안 비밀번호 확인을 받지 않습니다. Nginx 는 API 요청을 접속 주소별로 초당 20건(순간 60건)까지 받습니다. 학교 프록시 뒤에 두어 모든 방문자가 같은 주소로 들어오면 `deploy/nginx/templates/*.template` 의 `rate` 를 늘리세요.
 - HTTPS 포트를 443 이 아닌 값으로 바꾸면 HTTP→HTTPS 이동 주소에 포트가 붙지 않으니, 그런 경우 앞단 프록시에서 HTTPS 를 처리하세요.

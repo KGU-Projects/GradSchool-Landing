@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 @RequestMapping("/api/auth")
 public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
-    record LoginRequest(@NotBlank String username, @NotBlank String password) {}
+    record LoginRequest(@NotBlank @Size(max = 64) String username, @NotBlank @Size(max = 128) String password) {}
     record PasswordChange(@NotBlank String currentPassword, @NotBlank @Size(min = 8) String newPassword) {}
 
     private final AdminUserRepository repo;
@@ -31,23 +31,26 @@ public class AuthController {
         this.repo = repo; this.encoder = encoder; this.jwt = jwt; this.attempts = attempts;
     }
 
-    /** 같은 아이디로 15분 안에 5번 시도해 틀리면 15분 동안 막는다. 성공·실패·잠금은 접속 주소와 함께 로그에 남긴다. */
+    /** 같은 아이디·주소로 5번, 아이디 전체로 30번 틀리면 15분 동안 막는다(LoginAttempts). 성공·실패·잠금은 접속 주소와 함께 로그에 남긴다. */
     @PostMapping("/login")
     public Map<String, String> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
         String name = req.username().trim();
-        String who = "user=" + LoginAttempts.forLog(name) + " ip=" + LoginAttempts.clientIp(http);
+        String ip = LoginAttempts.clientIp(http);
+        String who = "user=" + LoginAttempts.forLog(name) + " ip=" + ip;
+        AdminUser account = repo.findByUsername(name).orElse(null);
+        String key = account == null ? null : account.getUsername();
         try {
-            attempts.acquire(name);
+            attempts.acquire(key, ip);
         } catch (ResponseStatusException locked) {
             log.warn("관리자 로그인 차단(시도 초과) {}", who);
             throw locked;
         }
-        AdminUser u = repo.findByUsername(name).filter(a -> encoder.matches(req.password(), a.getPasswordHash())).orElse(null);
+        AdminUser u = account != null && encoder.matches(req.password(), account.getPasswordHash()) ? account : null;
         if (u == null) {
             log.warn("관리자 로그인 실패 {}", who);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다.");
         }
-        attempts.succeed(name);
+        attempts.succeed(key, ip);
         log.info("관리자 로그인 성공 {}", who);
         return Map.of("token", jwt.issue(u.getUsername()), "username", u.getUsername());
     }
