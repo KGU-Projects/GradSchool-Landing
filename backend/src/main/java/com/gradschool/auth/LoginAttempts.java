@@ -12,30 +12,38 @@ import org.springframework.stereotype.Component;
  *   <li>아이디 + 접속 주소: 5번 시도에 틀리면 그 주소에서만 15분 동안 막는다. 밖에서 일부러 틀려도 관리자는 다른 곳에서 들어올 수 있다.</li>
  *   <li>아이디 전체: 여러 주소에서 합쳐 30번 시도하면 그 아이디를 15분 동안 막는다.</li>
  * </ul>
+ * 여기에 더해 한 주소에서는 아이디와 상관없이 15분에 50번까지만 받아, 아이디를 바꿔 가며 비밀번호 확인을 계속 시키지 못하게 한다.
  * 주소 기준을 먼저 보므로, 이미 막힌 주소에서 보낸 요청은 아이디 전체 횟수를 늘리지 않는다.
  * 있는 아이디와 없는 아이디를 똑같이 세어, 막히는 모습으로 아이디가 있는지 알 수 없게 한다.
- * 접속 주소를 믿을 수 없는 곳(trustProxyIp=false)에서는 모든 요청이 한 주소로 보여 아이디마다 5번에서 막힌다.
+ * 접속 주소를 믿을 수 없는 곳(trustProxyIp=false, 예: 시연 서버)에서는 모든 방문자가 한 주소로 보일 수 있어
+ * 주소 기준은 쓰지 않고 아이디 전체 기준만 쓴다.
  */
 @Component
 public class LoginAttempts {
     static final long WINDOW_MS = 15 * 60 * 1000L;
     static final int PER_CLIENT = 5;
     static final int PER_ACCOUNT = 30;
+    static final int PER_IP = 50;
     private static final String LOCKED = "로그인을 여러 번 실패해 15분 동안 막았습니다. 잠시 후 다시 시도해 주세요.";
 
     private final PasswordAttempts perClient = new PasswordAttempts(Clock.systemUTC(), PER_CLIENT, WINDOW_MS, LOCKED);
     private final PasswordAttempts perAccount = new PasswordAttempts(Clock.systemUTC(), PER_ACCOUNT, WINDOW_MS, LOCKED);
+    private final PasswordAttempts perIp = new PasswordAttempts(Clock.systemUTC(), PER_IP, WINDOW_MS, LOCKED);
     private final boolean trustProxyIp;
 
     public LoginAttempts(AppProperties props) { this.trustProxyIp = props.trustProxyIp(); }
 
     public void acquire(String username, String ip) {
-        perClient.acquire(key(username) + "|" + ip);
+        if (trustProxyIp) {
+            perIp.acquire("ip:" + ip);
+            perClient.acquire(key(username) + "|" + ip);
+        }
         perAccount.acquire(key(username));
     }
 
+    /** 성공하면 그 아이디의 기록만 지운다. 주소 기준(아이디 무관)은 다른 아이디 시도와 섞여 있어 지우지 않는다 */
     public void succeed(String username, String ip) {
-        perClient.succeed(key(username) + "|" + ip);
+        if (trustProxyIp) perClient.succeed(key(username) + "|" + ip);
         perAccount.succeed(key(username));
     }
 

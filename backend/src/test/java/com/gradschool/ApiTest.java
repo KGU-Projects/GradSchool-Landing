@@ -255,6 +255,12 @@ class ApiTest {
             mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.10").contentType("application/json").content(wrong));
         mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.8").contentType("application/json")
                 .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+        // 한 주소에서 아이디를 바꿔 가며 보내면 아이디와 상관없이 막는다
+        for (int i = 0; i < 50; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.11").contentType("application/json")
+                    .content(body(Map.of("username", "spray" + i, "password", "wrong"))));
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.11").contentType("application/json")
+                .content(body(Map.of("username", "spray-last", "password", "wrong")))).andExpect(status().isTooManyRequests());
         // 너무 긴 아이디는 기록하지 않고 바로 거절한다
         mvc.perform(post("/api/auth/login").contentType("application/json")
                 .content(body(Map.of("username", "x".repeat(65), "password", "p")))).andExpect(status().isBadRequest());
