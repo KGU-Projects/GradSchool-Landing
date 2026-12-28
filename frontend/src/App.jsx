@@ -19,10 +19,10 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
-            <Route path="about" element={<About />} />
-            <Route path="work-learning" element={<WorkLearning />} />
-            <Route path="training" element={<Training />} />
-            <Route path="admission" element={<Admission />} />
+            <Route path="about/:section?" element={<About />} />
+            <Route path="work-learning/:section?" element={<WorkLearning />} />
+            <Route path="training/:section?" element={<Training />} />
+            <Route path="admission/:section?" element={<Admission />} />
             <Route path="members" element={<Members />} />
             <Route path="board" element={<Board />} />
             <Route path="board/write" element={<PostForm />} />

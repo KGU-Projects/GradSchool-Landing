@@ -39,6 +39,33 @@ function Hero() {
   )
 }
 
+// 히어로 바로 아래 입학 바로가기: 카드마다 지금 필요한 정보(자격, 다음 전형, 서류)를 바로 보여 준다
+function Quick() {
+  const { admission: a } = useSite()
+  const round = nextRound(a.rounds)
+  const items = [
+    { to: '/admission/apply', title: '지원자격', value: a.quickTarget, text: [a.quickTargetNote, a.recruit && `${a.recruit} 모집`].filter(Boolean).join(', ') },
+    { to: '/admission/schedule', title: '전형일정', value: round ? `${round.name} ${roundStatus(round)}` : '다음 일정 준비 중', text: round ? `원서접수 ${dot(round.start)} ~ ${dot(round.end.slice(5))}` : '일정이 정해지면 새소식에서 안내합니다.' },
+    { to: '/admission/documents', title: '제출서류', value: `${a.documents[0]} 외 ${a.documents.length - 1}종`, text: a.documentsNote },
+  ]
+  return (
+    <nav className="quick" aria-label="입학 바로가기">
+      <ul className="inner quick__list">
+        {items.map((q, i) => (
+          <Reveal as="li" key={q.to + q.title} delay={i * 100}>
+            <Link to={q.to}>
+              <h2>{q.title}</h2>
+              <strong>{q.value}</strong>
+              <p>{q.text}</p>
+              <svg className="quick__go" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </Link>
+          </Reveal>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
 function Greeting() {
   const { greeting } = useSite().center
   return (
@@ -103,7 +130,15 @@ function Community() {
             <h2 className="duo__title">새소식</h2>
             {news.length > 0 ? (
               <ul className="news">
-                {news.map((p) => <li key={p.id}><Link to={`/board/${p.id}`}><span>{p.title}</span><time>{fmtDate(p.createdAt)}</time></Link></li>)}
+                {news.map((p) => {
+                  const d = fmtDate(p.createdAt)
+                  return (
+                    <li key={p.id}><Link to={`/board/${p.id}`}>
+                      <time className="news__date" dateTime={d}><b>{d.slice(8, 10)}</b>{d.slice(0, 7).replace('-', '.')}</time>
+                      <span>{p.title}</span>
+                    </Link></li>
+                  )
+                })}
               </ul>
             ) : <p className="duo__empty">신입생 모집, 전형일정 변경, 개강과 훈련 관련 공지를 이곳에서 안내합니다.</p>}
             <Link to="/board?category=NOTICE" className="more">새소식 모두 보기</Link>
@@ -171,6 +206,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <Quick />
       <Greeting />
       <System />
       <Degree />

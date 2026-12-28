@@ -61,7 +61,7 @@ function Footer() {
       </div>
       <div className="inner copy">
         <span>© {new Date().getFullYear()} The University of Suwon. All rights reserved.</span>
-        <Link to="/admin">관리자</Link>
+        <Link to="/admin">관리자 로그인</Link>
       </div>
     </footer>
   )
@@ -69,7 +69,7 @@ function Footer() {
 
 export default function Layout() {
   const { pathname, hash, key } = useLocation()
-  // 해시 링크(/about#location) 이동 및 페이지 전환 시 스크롤 처리
+  // 해시 링크 이동 및 페이지 전환 시 스크롤 처리 (예전 /about#location 주소는 SectionPage 가 /about/location 으로 옮긴다)
   useEffect(() => {
     const el = hash && document.getElementById(hash.slice(1))
     if (el) el.scrollIntoView()

@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { useSite } from '../SiteContext.jsx'
 import { Faq, Gallery } from '../communityParts.jsx'
+import { SubPage } from '../SubPage.jsx'
 import { CATEGORIES, findCategory, fmtDate, isAdminNow } from './boardUtil.js'
 
 export default function Board() {
   const [params, setParams] = useSearchParams()
-  const { faq } = useSite()
+  const { faq, site } = useSite()
   const current = findCategory(params.get('category')) ?? CATEGORIES[0]
   const category = current.key
   const isGallery = category === 'GALLERY'
@@ -35,14 +36,8 @@ export default function Board() {
   }
 
   return (
-    <div className="inner page">
-      <h1 className="pageTitle">{current.label}</h1>
+    <SubPage path="/board" image="/images/hero.webp" lead={site.boardLead} active={`/board?category=${category}`}>
       <p className="pageLead">{current.lead}</p>
-      <div className="tabs">
-        {CATEGORIES.map(({ key, label }) => (
-          <button key={key} className={key === category ? 'on' : ''} aria-pressed={key === category} onClick={() => setParams({ category: key })}>{label}</button>
-        ))}
-      </div>
       {category === 'QNA' && (
         <section className="boardFaq">
           <h2>자주 묻는 질문</h2>
@@ -74,6 +69,6 @@ export default function Board() {
           ))}
         </div>
       )}
-    </div>
+    </SubPage>
   )
 }
