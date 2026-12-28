@@ -6,7 +6,7 @@
 frontend/   React + Vite (SPA)
 backend/    Spring Boot 3.5 (Java 21, Gradle Wrapper, JPA, JWT)
 deploy/     학교 서버 배포용 Nginx·HTTPS·백업 설정
-docs/       DB 설계(erd.md), API 명세(api.md)
+docs/       DB 설계(erd.md), API 명세(api.md), 관리자 사용 안내(admin-guide.md)
 ```
 
 ## 기능
@@ -103,6 +103,13 @@ docker save gradschool/web gradschool/backend postgres:16-alpine | gzip > gradsc
 # 학교 서버 (저장소 파일과 함께 복사한 뒤)
 docker load < gradschool-images.tar.gz
 docker compose up -d --no-build
+```
+
+### 관리자 비밀번호를 잊었을 때
+`.env` 의 `ADMIN_PASSWORD` 는 관리자 계정이 없을 때 처음 한 번만 쓰입니다. 비밀번호를 잊었으면 계정을 지우고 백엔드를 다시 시작해 `.env` 의 계정으로 새로 만듭니다.
+```bash
+docker compose exec -T db psql -U gradschool -d gradschool -c "delete from admin_user"
+docker compose restart backend
 ```
 
 ### 알아 둘 점
