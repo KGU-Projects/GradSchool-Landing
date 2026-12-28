@@ -44,6 +44,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?.env 에 ADMIN_PASSWORD 를 정하세요}
       CORS_ORIGINS: https://${DOMAIN:-localhost},http://${DOMAIN:-localhost}
       UPLOAD_DIR: /data/uploads
+      # 백엔드는 Nginx 뒤에만 있으므로 Nginx 가 넣는 X-Real-IP 를 접속 주소로 쓴다
+      TRUST_PROXY_IP: "true"
       TZ: Asia/Seoul
       JAVA_TOOL_OPTIONS: ${JAVA_OPTS:--Xmx512m}
     volumes:

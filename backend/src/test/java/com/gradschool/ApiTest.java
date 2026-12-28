@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 견적 항목(관리자 인증, 게시판 권한, 업로드·첨부, 공통 오류 응답)을 실제 HTTP 흐름으로 확인한다. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:apitest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-        "app.admin-username=admin", "app.admin-password=test-admin-pw"})
+        "app.admin-username=admin", "app.admin-password=test-admin-pw", "app.trust-proxy-ip=true"})
 @AutoConfigureMockMvc
 class ApiTest {
     @TempDir static Path uploads;
@@ -249,6 +249,11 @@ class ApiTest {
         mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.9").contentType("application/json")
                 .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isTooManyRequests());
         mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.7").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+        // 한 주소에서 계속 보내도(30번 넘게) 이미 막힌 주소라 아이디 전체는 막히지 않는다
+        for (int i = 0; i < 35; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.10").contentType("application/json").content(wrong));
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.8").contentType("application/json")
                 .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
         // 너무 긴 아이디는 기록하지 않고 바로 거절한다
         mvc.perform(post("/api/auth/login").contentType("application/json")

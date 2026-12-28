@@ -23,6 +23,7 @@ app:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173}
   # 비워 두면 업로드 파일을 DB 에 저장한다(무료 호스팅용). 학교 서버(Docker)는 볼륨 경로를 지정한다.
   upload-dir: ${UPLOAD_DIR:}
+  trust-proxy-ip: ${TRUST_PROXY_IP:false}
 server:
   port: ${PORT:8080}
   shutdown: graceful

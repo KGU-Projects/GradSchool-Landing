@@ -41,6 +41,8 @@ public class PasswordAttempts {
     public void acquire(String key) {
         long now = clock.millis();
         if (entries.size() > 10_000) entries.values().removeIf(x -> x.lockedUntil() < now && x.since() + windowMs < now);
+        // 아무 값이나 보내 기록을 늘려도 메모리가 넘치지 않게, 그래도 많으면 잠기지 않은 기록부터 버린다
+        if (entries.size() > 100_000) entries.values().removeIf(x -> x.lockedUntil() < now);
         boolean[] locked = {false};
         entries.compute(key, (k, e) -> {
             if (e != null && e.lockedUntil() > now) { locked[0] = true; return e; }  // 잠금 중이면 그대로 유지

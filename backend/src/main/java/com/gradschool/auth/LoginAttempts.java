@@ -1,5 +1,6 @@
 package com.gradschool.auth;
 
+import com.gradschool.config.AppProperties;
 import com.gradschool.post.PasswordAttempts;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
@@ -9,9 +10,11 @@ import org.springframework.stereotype.Component;
  * 관리자 로그인 비밀번호를 무차별로 맞혀 보는 것을 막는다. 두 기준으로 센다(15분 기준).
  * <ul>
  *   <li>아이디 + 접속 주소: 5번 시도에 틀리면 그 주소에서만 15분 동안 막는다. 밖에서 일부러 틀려도 관리자는 다른 곳에서 들어올 수 있다.</li>
- *   <li>아이디 전체: 주소를 바꿔 가며 30번 시도하면 그 아이디를 15분 동안 막는다.</li>
+ *   <li>아이디 전체: 여러 주소에서 합쳐 30번 시도하면 그 아이디를 15분 동안 막는다.</li>
  * </ul>
- * 없는 아이디는 한 묶음으로 세어, 아무 아이디나 보내 기록을 끝없이 늘리지 못하게 한다.
+ * 주소 기준을 먼저 보므로, 이미 막힌 주소에서 보낸 요청은 아이디 전체 횟수를 늘리지 않는다.
+ * 있는 아이디와 없는 아이디를 똑같이 세어, 막히는 모습으로 아이디가 있는지 알 수 없게 한다.
+ * 접속 주소를 믿을 수 없는 곳(trustProxyIp=false)에서는 모든 요청이 한 주소로 보여 아이디마다 5번에서 막힌다.
  */
 @Component
 public class LoginAttempts {
@@ -22,29 +25,34 @@ public class LoginAttempts {
 
     private final PasswordAttempts perClient = new PasswordAttempts(Clock.systemUTC(), PER_CLIENT, WINDOW_MS, LOCKED);
     private final PasswordAttempts perAccount = new PasswordAttempts(Clock.systemUTC(), PER_ACCOUNT, WINDOW_MS, LOCKED);
+    private final boolean trustProxyIp;
 
-    /** account 는 실제 관리자 아이디, 없는 아이디면 null */
-    public void acquire(String account, String ip) {
-        perAccount.acquire(accountKey(account));
-        perClient.acquire(accountKey(account) + "|" + ip);
+    public LoginAttempts(AppProperties props) { this.trustProxyIp = props.trustProxyIp(); }
+
+    public void acquire(String username, String ip) {
+        perClient.acquire(key(username) + "|" + ip);
+        perAccount.acquire(key(username));
     }
 
-    public void succeed(String account, String ip) {
-        perAccount.succeed(accountKey(account));
-        perClient.succeed(accountKey(account) + "|" + ip);
+    public void succeed(String username, String ip) {
+        perClient.succeed(key(username) + "|" + ip);
+        perAccount.succeed(key(username));
     }
 
-    private static String accountKey(String account) { return account == null ? "unknown" : "user:" + account; }
+    private static String key(String username) { return "user:" + username.toLowerCase(); }
+
+    /**
+     * 접속 주소. 학교 서버처럼 백엔드가 Nginx 뒤에만 있으면 Nginx 가 덮어쓰는 X-Real-IP 를 쓰고,
+     * 백엔드가 바로 열려 있을 수 있는 곳에서는 위조할 수 있는 헤더 대신 실제 연결 주소를 쓴다.
+     */
+    public String clientIp(HttpServletRequest r) {
+        String ip = trustProxyIp ? r.getHeader("X-Real-IP") : null;
+        return forLog(ip == null || ip.isBlank() ? r.getRemoteAddr() : ip);
+    }
 
     /** 로그에 남길 값. 줄바꿈 등으로 로그를 꾸미지 못하게 다른 글자로 바꾸고 길이를 자른다 */
     static String forLog(String s) {
         String v = s.replaceAll("[^\\p{L}\\p{N}._@:-]", "_");
         return v.length() > 40 ? v.substring(0, 40) + "…" : v;
-    }
-
-    /** Nginx 가 넣어 주는 실제 접속 주소. 학교 서버에서는 백엔드가 외부에 열려 있지 않아 이 헤더를 위조할 수 없다 */
-    static String clientIp(HttpServletRequest r) {
-        String ip = r.getHeader("X-Real-IP");
-        return forLog(ip == null || ip.isBlank() ? r.getRemoteAddr() : ip);
     }
 }
