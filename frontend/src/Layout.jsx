@@ -1,29 +1,34 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSite } from './SiteContext.jsx'
+import PageEditor from './admin/PageEditor.jsx'
 
 function Header({ solidAlways }) {
   const { site, nav } = useSite()
   const location = useLocation()
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
+  const [mega, setMega] = useState(false) // 넓은 화면에서 모든 하위 메뉴를 펼친 상태
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
-  const solid = scrolled || solidAlways || open
+  const solid = scrolled || solidAlways || open || mega
   // 이동 후에는 모바일 메뉴와, 포커스로 열려 있던 드롭다운을 닫는다.
-  const close = (e) => { setOpen(false); e.currentTarget.blur() }
+  const close = (e) => { setOpen(false); setMega(false); e.currentTarget.blur() }
   return (
-    <header className={`head ${solid ? 'is-solid' : ''} ${open ? 'is-open' : ''}`}>
+    <header className={`head ${solid ? 'is-solid' : ''} ${open ? 'is-open' : ''} ${mega ? 'is-mega' : ''}`}>
       <div className="inner head__row">
         <Link to="/" className="logo" onClick={close}>
           <img src={solid ? '/images/logo-color.png' : '/images/logo-yellow.png'} alt={site.school} width="184" height="78" />
           <span>{site.name}</span>
         </Link>
-        <nav className="gnb" id="gnb" aria-label="주 메뉴">
+        <nav className="gnb" id="gnb" aria-label="주 메뉴"
+          onMouseEnter={() => setMega(true)} onMouseLeave={() => setMega(false)}
+          onFocus={() => setMega(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMega(false) }}
+          onKeyDown={(e) => { if (e.key === 'Escape') setMega(false) }}>
           <ul>
             {nav.map((n) => (
               <li key={n.to}>
@@ -80,6 +85,7 @@ export default function Layout() {
       <Header solidAlways={pathname !== '/'} />
       <main className={pathname === '/' ? '' : 'subpage'}><Outlet /></main>
       <Footer />
+      <PageEditor key={pathname} />
     </>
   )
 }

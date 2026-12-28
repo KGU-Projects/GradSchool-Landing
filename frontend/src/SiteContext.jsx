@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import * as defaults from './content.js'
 import { api } from './api.js'
 
@@ -11,20 +11,23 @@ const OBJECT_SECTIONS = ['site', 'hero', 'center', 'dual', 'training', 'admissio
 export function SiteProvider({ children }) {
   const [remote, setRemote] = useState({})
   const [members, setMembers] = useState([])
-  const [reloadKey, setReloadKey] = useState(0)
+  // 관리자가 페이지에서 고치는 중인 섹션 값. 저장 전에도 화면에 바로 보여 준다
+  const [preview, setPreview] = useState(null)
 
-  useEffect(() => {
-    api('/content').then((c) => setRemote(c ?? {})).catch(() => {})
-    api('/members').then((m) => setMembers(m ?? [])).catch(() => {})
-  }, [reloadKey])
+  const load = useCallback(() => Promise.all([
+    api('/content').then((c) => setRemote(c ?? {})).catch(() => {}),
+    api('/members').then((m) => setMembers(m ?? [])).catch(() => {}),
+  ]), [])
+  useEffect(() => { load() }, [load])
 
   const value = useMemo(() => ({
-    ...Object.fromEntries(OBJECT_SECTIONS.map((k) => [k, { ...defaults[k], ...remote[k] }])),
-    faq: remote.faq ?? defaults.faq,
+    ...Object.fromEntries(OBJECT_SECTIONS.map((k) => [k, preview?.[k] ?? { ...defaults[k], ...remote[k] }])),
+    faq: preview?.faq ?? remote.faq ?? defaults.faq,
     nav: defaults.nav,
     members,
-    reload: () => setReloadKey((k) => k + 1),
-  }), [remote, members])
+    reload: load, // 다시 불러오기가 끝나면 풀리는 Promise
+    setPreview,
+  }), [remote, members, preview, load])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
