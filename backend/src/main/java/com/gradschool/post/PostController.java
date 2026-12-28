@@ -33,6 +33,9 @@ import java.util.UUID;
 @RequestMapping("/api/posts")
 public class PostController {
     private static final String UPLOAD_URL = "/uploads/[0-9a-fA-F-]{36}";
+    /** 글자만 있는 예전 형식 내용의 최대 길이와, 태그가 붙는 에디터 HTML 의 최대 길이 */
+    private static final int MAX_TEXT = 20000;
+    private static final int MAX_HTML = 100000;
     private static final Set<Category> ADMIN_ONLY = Set.of(Category.NOTICE, Category.ARCHIVE, Category.GALLERY);
     /** 첨부파일을 붙일 수 있는 분류 */
     private static final Set<Category> ATTACHABLE = Set.of(Category.NOTICE, Category.ARCHIVE);
@@ -43,15 +46,15 @@ public class PostController {
     record CommentView(Long id, String author, String content, LocalDateTime createdAt) {}
     record AttachmentView(String url, String name, long size) {}
     record PostDetail(Long id, Category category, String title, String content, String author, boolean pinned, boolean secret,
-                      int viewCount, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> imageUrls,
+                      boolean html, int viewCount, LocalDateTime createdAt, LocalDateTime updatedAt, List<String> imageUrls,
                       List<AttachmentView> attachments, List<CommentView> comments) {}
 
     record PostCreate(@NotNull Category category, @NotBlank @Size(max = 150) String title,
-                      @NotBlank @Size(max = 20000) String content, @NotBlank @Size(max = 30) String author,
+                      @NotBlank @Size(max = MAX_HTML) String content, Boolean html, @NotBlank @Size(max = 30) String author,
                       @Size(min = 4, max = 50) String password, Boolean pinned,
                       @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls,
                       @Size(max = 10) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> attachmentUrls, Boolean secret) {}
-    record PostUpdate(@NotBlank @Size(max = 150) String title, @NotBlank @Size(max = 20000) String content,
+    record PostUpdate(@NotBlank @Size(max = 150) String title, @NotBlank @Size(max = MAX_HTML) String content, Boolean html,
                       @Size(min = 4, max = 50) String password, Boolean pinned,
                       @Size(max = 20) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> imageUrls,
                       @Size(max = 10) List<@NotNull @Pattern(regexp = UPLOAD_URL) String> attachmentUrls, Boolean secret) {}
@@ -80,7 +83,7 @@ public class PostController {
         return posts.search(category, query, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50)))
                 .map(p -> new PostSummary(p.getId(), p.getCategory(), p.getTitle(), p.getAuthor(), p.isPinned(), p.isSecret(),
                         p.getViewCount(), comments.countByPostId(p.getId()), p.getCreatedAt(),
-                        p.getImageUrls().isEmpty() ? null : p.getImageUrls().getFirst(), p.getAttachments().size()));
+                        thumbnail(p), p.getAttachments().size()));
     }
 
     @GetMapping("/{id}")
@@ -91,7 +94,7 @@ public class PostController {
         checkSecret(p, password, auth);
         posts.increaseView(id);
         return new PostDetail(p.getId(), p.getCategory(), p.getTitle(), p.getContent(), p.getAuthor(), p.isPinned(), p.isSecret(),
-                p.getViewCount() + 1, p.getCreatedAt(), p.getUpdatedAt(), List.copyOf(p.getImageUrls()),
+                p.isHtml(), p.getViewCount() + 1, p.getCreatedAt(), p.getUpdatedAt(), List.copyOf(p.getImageUrls()),
                 p.getAttachments().stream().map(a -> new AttachmentView(a.getUrl(), a.getName(), a.getSize())).toList(),
                 p.getComments().stream().map(c -> new CommentView(c.getId(), c.getAuthor(), c.getContent(), c.getCreatedAt())).toList());
     }
@@ -107,7 +110,8 @@ public class PostController {
         if (!admin && (r.password() == null || r.password().isBlank()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호(4자 이상)를 입력해 주세요.");
         Post p = new Post();
-        p.setCategory(r.category()); p.setTitle(r.title().trim()); p.setContent(r.content());
+        p.setCategory(r.category()); p.setTitle(r.title().trim());
+        applyContent(p, r.content(), r.html(), admin);
         p.setAuthor(admin ? "관리자" : r.author().trim());
         p.setPasswordHash(encoder.encode(admin ? UUID.randomUUID().toString() : r.password()));
         p.setPinned(admin && Boolean.TRUE.equals(r.pinned()));
@@ -122,7 +126,8 @@ public class PostController {
     public void update(@PathVariable Long id, @Valid @RequestBody PostUpdate r, Authentication auth) {
         Post p = find(id);
         authorize(auth, r.password(), p.getPasswordHash(), "post:" + id);
-        p.setTitle(r.title().trim()); p.setContent(r.content());
+        p.setTitle(r.title().trim());
+        applyContent(p, r.content(), r.html(), isAdmin(auth));
         if (isAdmin(auth) && r.pinned() != null) p.setPinned(r.pinned());
         if (r.secret() != null) applySecret(p, r.secret());
         applyImages(p, r.imageUrls());
@@ -181,12 +186,33 @@ public class PostController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비밀번호가 일치하지 않습니다.");
     }
 
-    /** 사진은 갤러리에만 붙으며 1장 이상 필요하다. 수정 요청에서 생략(null)하면 기존 사진을 유지한다. */
+    /** 에디터 HTML(html=true)은 허용한 태그만 남기고, 사진은 관리자 글에만 둔다. 아니면 예전처럼 글자 그대로 저장한다. */
+    private static void applyContent(Post p, String content, Boolean html, boolean admin) {
+        boolean isHtml = Boolean.TRUE.equals(html);
+        if (!isHtml && content.length() > MAX_TEXT)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용은 " + MAX_TEXT + "자까지 쓸 수 있습니다.");
+        String value = isHtml ? PostHtml.sanitize(content, admin) : content;
+        if (isHtml && PostHtml.isEmpty(value))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용을 입력해 주세요.");
+        p.setContent(value);
+        p.setHtml(isHtml);
+    }
+
+    /** 목록 썸네일: 예전 갤러리 사진이 있으면 그 첫 장, 없으면 본문의 첫 사진 */
+    private static String thumbnail(Post p) {
+        if (!p.getImageUrls().isEmpty()) return p.getImageUrls().getFirst();
+        return p.isHtml() ? PostHtml.firstImage(p.getContent()).orElse(null) : null;
+    }
+
+    /**
+     * 예전 갤러리 사진 목록은 갤러리에만 붙는다. 수정 요청에서 생략(null)하면 기존 사진을 유지한다.
+     * 갤러리 글에는 사진이 1장 이상(예전 사진 목록 또는 본문 사진) 있어야 한다.
+     */
     private void applyImages(Post p, List<String> urls) {
         if (p.getCategory() != Category.GALLERY) return;
         if (urls != null) p.setImageUrls(urls);
-        if (p.getImageUrls().isEmpty())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진을 1장 이상 첨부해 주세요.");
+        if (p.getImageUrls().isEmpty() && thumbnail(p) == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사진을 1장 이상 넣어 주세요.");
     }
 
     /** 첨부파일은 새소식·자료실에만 붙는다. 이름과 크기는 업로드 기록에서 가져온다. 생략(null)하면 기존 첨부를 유지한다. */

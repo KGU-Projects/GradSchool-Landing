@@ -189,6 +189,37 @@ class ApiTest {
         mvc.perform(get("/api/posts/999999")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void 에디터_HTML은_허용한_태그만_남기고_사진은_관리자_글에만_둔다() throws Exception {
+        String img = read(multipart("/api/admin/uploads")
+                .file(new MockMultipartFile("file", "a.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10}))
+                .header("Authorization", "Bearer " + token)).get("url").asText();
+        String html = "<h2>소제목</h2><p><strong>굵게</strong> <a href=\"javascript:alert(1)\">나쁜 링크</a> "
+                + "<a href=\"https://www.suwon.ac.kr\">학교</a></p><script>alert(1)</script>"
+                + "<p onclick=\"x()\">본문</p><img src=\"" + img + "\" alt=\"사진\"><img src=\"https://evil.example/x.png\">";
+
+        long id = read(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("category", "GALLERY", "title", "행사", "content", html, "html", true, "author", "관리자"))))
+                .get("id").asLong();
+        String saved = read(get("/api/posts/" + id)).get("content").asText();
+        assertThat(saved).contains("<h2>소제목</h2>", "<strong>굵게</strong>", "href=\"https://www.suwon.ac.kr\"",
+                "rel=\"noopener noreferrer nofollow\"", "src=\"" + img + "\"")
+                .doesNotContain("script", "javascript", "onclick", "evil.example");
+        mvc.perform(get("/api/posts/" + id)).andExpect(jsonPath("$.html").value(true));
+        mvc.perform(get("/api/posts").param("category", "GALLERY"))
+                .andExpect(jsonPath("$.content[0].thumbnailUrl").value(img));
+
+        long qna = read(post("/api/posts").contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "질문", "content", "<p>내용</p><img src=\"" + img + "\">",
+                        "html", true, "author", "방문자", "password", "1234")))).get("id").asLong();
+        assertThat(read(get("/api/posts/" + qna)).get("content").asText()).isEqualTo("<p>내용</p>");
+
+        mvc.perform(post("/api/posts").contentType("application/json")
+                        .content(body(Map.of("category", "QNA", "title", "빈 글", "content", "<p><script>x</script></p>",
+                                "html", true, "author", "방문자", "password", "1234"))))
+                .andExpect(status().isBadRequest());
+    }
+
     private String body(Object o) throws Exception { return json.writeValueAsString(o); }
 
     private JsonNode read(RequestBuilder rb) throws Exception {
