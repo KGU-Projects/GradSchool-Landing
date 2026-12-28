@@ -1,5 +1,6 @@
 package com.gradschool.config;
 
+import com.gradschool.auth.AdminUserRepository;
 import com.gradschool.auth.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,6 +26,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
@@ -37,7 +39,7 @@ public class SecurityConfig {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, JwtService jwt) throws Exception {
+    SecurityFilterChain chain(HttpSecurity http, JwtService jwt, AdminUserRepository admins) throws Exception {
         http.csrf(c -> c.disable())
             .cors(c -> {})
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -55,9 +57,13 @@ public class SecurityConfig {
                 protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain fc)
                         throws ServletException, IOException {
                     String h = req.getHeader("Authorization");
+                    // 서명이 맞아도 계정이 없어졌거나, 비밀번호를 바꾸기 전에 발급된 토큰은 받지 않는다
                     if (h != null && h.startsWith("Bearer ")) {
-                        jwt.verify(h.substring(7)).ifPresent(user -> SecurityContextHolder.getContext().setAuthentication(
-                                new UsernamePasswordAuthenticationToken(user, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))));
+                        jwt.verify(h.substring(7))
+                                .filter(t -> admins.findByUsername(t.username()).map(u -> u.getPasswordChangedAt() == null
+                                        || !t.issuedAt().isBefore(u.getPasswordChangedAt().truncatedTo(ChronoUnit.SECONDS))).orElse(false))
+                                .ifPresent(t -> SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                                        t.username(), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))));
                     }
                     fc.doFilter(req, res);
                 }

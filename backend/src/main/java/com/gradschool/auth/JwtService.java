@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 
@@ -26,9 +27,13 @@ public class JwtService {
                 .expiration(new Date(now.getTime() + ttlMs)).signWith(key).compact();
     }
 
-    public Optional<String> verify(String token) {
+    public record Verified(String username, Instant issuedAt) {}
+
+    /** 서명과 만료를 확인한다. 계정 상태(비밀번호 변경 등)는 부르는 쪽에서 확인한다. */
+    public Optional<Verified> verify(String token) {
         try {
-            return Optional.of(Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject());
+            var claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            return Optional.of(new Verified(claims.getSubject(), claims.getIssuedAt().toInstant()));
         } catch (Exception e) {
             return Optional.empty();
         }

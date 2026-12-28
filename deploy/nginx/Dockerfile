@@ -7,7 +7,8 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM nginx:1.27-alpine
-RUN rm -f /etc/nginx/conf.d/default.conf
+# 접속 기록 시각을 한국 시간(TZ)으로 남기려고 시간대 정보를 넣는다
+RUN rm -f /etc/nginx/conf.d/default.conf && apk add --no-cache tzdata
 COPY deploy/nginx/site.conf /etc/nginx/snippets/site.conf
 COPY deploy/nginx/templates/ /etc/nginx/site-templates/
 COPY deploy/nginx/40-site.sh /docker-entrypoint.d/40-site.sh

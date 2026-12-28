@@ -228,6 +228,30 @@ class ApiTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void 같은_아이디로_로그인을_5번_틀리면_막는다() throws Exception {
+        String wrong = body(Map.of("username", "guesser", "password", "wrong"));
+        for (int i = 0; i < 5; i++)
+            mvc.perform(post("/api/auth/login").contentType("application/json").content(wrong)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType("application/json").content(wrong))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.message").value(containsString("15분")));
+        // 다른 아이디(실제 관리자)는 영향을 받지 않는다
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+    }
+
+    @Test
+    void 비밀번호를_바꾸면_예전_로그인은_끊긴다() throws Exception {
+        Thread.sleep(1100); // 토큰 발급 시각은 초 단위라, 기존 토큰과 변경 시각이 같은 초에 겹치지 않게 한다
+        String fresh = read(put("/api/auth/password").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("currentPassword", "test-admin-pw", "newPassword", "changed-pw-123")))).get("token").asText();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + fresh)).andExpect(status().isOk());
+        // 다른 테스트를 위해 원래 비밀번호로 되돌린다
+        read(put("/api/auth/password").header("Authorization", "Bearer " + fresh).contentType("application/json")
+                .content(body(Map.of("currentPassword", "changed-pw-123", "newPassword", "test-admin-pw"))));
+    }
+
     private String body(Object o) throws Exception { return json.writeValueAsString(o); }
 
     private JsonNode read(RequestBuilder rb) throws Exception {
