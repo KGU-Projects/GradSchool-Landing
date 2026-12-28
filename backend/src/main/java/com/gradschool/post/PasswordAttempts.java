@@ -24,23 +24,34 @@ public class PasswordAttempts {
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Clock clock;
+    private final int maxFailures;
+    private final long windowMs;
+    private final String lockedMessage;
 
     public PasswordAttempts() { this(Clock.systemUTC()); }
-    PasswordAttempts(Clock clock) { this.clock = clock; }
+    PasswordAttempts(Clock clock) {
+        this(clock, MAX_FAILURES, WINDOW_MS, "비밀번호를 여러 번 틀렸습니다. 10분 뒤에 다시 시도해 주세요.");
+    }
+    /** 다른 기준(예: 관리자 로그인)으로 쓸 때. windowMs 안에 maxFailures 번 시도하면 windowMs 동안 잠근다. */
+    public PasswordAttempts(Clock clock, int maxFailures, long windowMs, String lockedMessage) {
+        this.clock = clock; this.maxFailures = maxFailures; this.windowMs = windowMs; this.lockedMessage = lockedMessage;
+    }
 
     /** 시도 한 번을 예약한다. 이미 잠겨 있으면 429 를 던진다. */
     public void acquire(String key) {
         long now = clock.millis();
-        if (entries.size() > 10_000) entries.values().removeIf(x -> x.lockedUntil() < now && x.since() + WINDOW_MS < now);
+        if (entries.size() > 10_000) entries.values().removeIf(x -> x.lockedUntil() < now && x.since() + windowMs < now);
+        // 아무 값이나 보내 기록을 늘려도 메모리가 넘치지 않게, 그래도 많으면 잠기지 않은 기록부터 버린다
+        if (entries.size() > 100_000) entries.values().removeIf(x -> x.lockedUntil() < now);
         boolean[] locked = {false};
         entries.compute(key, (k, e) -> {
             if (e != null && e.lockedUntil() > now) { locked[0] = true; return e; }  // 잠금 중이면 그대로 유지
-            if (e == null || e.since() + WINDOW_MS < now) e = new Entry(0, now, 0);    // 기간이 지나면 새로 센다
+            if (e == null || e.since() + windowMs < now) e = new Entry(0, now, 0);    // 기간이 지나면 새로 센다
             int n = e.attempts() + 1;
-            return new Entry(n, e.since(), n >= MAX_FAILURES ? now + WINDOW_MS : 0);
+            return new Entry(n, e.since(), n >= maxFailures ? now + windowMs : 0);
         });
         if (locked[0])
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "비밀번호를 여러 번 틀렸습니다. 10분 뒤에 다시 시도해 주세요.");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, lockedMessage);
     }
 
     /** 비밀번호가 맞으면 지금까지의 기록을 지운다. */

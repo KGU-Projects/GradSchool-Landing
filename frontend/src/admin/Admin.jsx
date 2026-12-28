@@ -33,8 +33,10 @@ function Account() {
   const submit = async (e) => {
     e.preventDefault()
     try {
-      await api('/auth/password', { method: 'PUT', body: f })
-      setF({ currentPassword: '', newPassword: '' }); setMsg('비밀번호가 변경되었습니다.')
+      // 비밀번호를 바꾸면 다른 곳의 로그인은 끊기고, 이 화면은 새로 받은 토큰으로 계속 쓴다
+      const r = await api('/auth/password', { method: 'PUT', body: f })
+      if (r?.token) setToken(r.token)
+      setF({ currentPassword: '', newPassword: '' }); setMsg('비밀번호가 변경되었습니다. 다른 기기의 로그인은 모두 끊겼습니다.')
     } catch (e2) { setMsg(e2.message) }
   }
   return (

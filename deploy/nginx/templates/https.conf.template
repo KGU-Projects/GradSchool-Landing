@@ -1,5 +1,6 @@
 # API 요청은 접속 주소별로 초당 20건(순간 60건)까지 받는다. 비밀번호 반복 시도 같은 과도한 요청을 막는다
 limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 limit_req_status 429;
 
 server {

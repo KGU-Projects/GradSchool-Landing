@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 견적 항목(관리자 인증, 게시판 권한, 업로드·첨부, 공통 오류 응답)을 실제 HTTP 흐름으로 확인한다. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:apitest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-        "app.admin-username=admin", "app.admin-password=test-admin-pw"})
+        "app.admin-username=admin", "app.admin-password=test-admin-pw", "app.trust-proxy-ip=true"})
 @AutoConfigureMockMvc
 class ApiTest {
     @TempDir static Path uploads;
@@ -226,6 +226,56 @@ class ApiTest {
                         .content(body(Map.of("category", "QNA", "title", "빈 글", "content", "<p><script>x</script></p>",
                                 "html", true, "author", "방문자", "password", "1234"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 같은_아이디로_로그인을_5번_틀리면_막는다() throws Exception {
+        String wrong = body(Map.of("username", "guesser", "password", "wrong"));
+        for (int i = 0; i < 5; i++)
+            mvc.perform(post("/api/auth/login").contentType("application/json").content(wrong)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType("application/json").content(wrong))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.message").value(containsString("15분")));
+        // 다른 아이디(실제 관리자)는 영향을 받지 않는다
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+    }
+
+    @Test
+    void 밖에서_관리자_아이디로_틀려도_다른_곳의_관리자는_로그인한다() throws Exception {
+        String wrong = body(Map.of("username", "admin", "password", "wrong"));
+        for (int i = 0; i < 5; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.9").contentType("application/json").content(wrong))
+                    .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.9").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isTooManyRequests());
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.7").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+        // 한 주소에서 계속 보내도(30번 넘게) 이미 막힌 주소라 아이디 전체는 막히지 않는다
+        for (int i = 0; i < 35; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.10").contentType("application/json").content(wrong));
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "198.51.100.8").contentType("application/json")
+                .content(body(Map.of("username", "admin", "password", "test-admin-pw")))).andExpect(status().isOk());
+        // 한 주소에서 아이디를 바꿔 가며 보내면 아이디와 상관없이 막는다
+        for (int i = 0; i < 50; i++)
+            mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.11").contentType("application/json")
+                    .content(body(Map.of("username", "spray" + i, "password", "wrong"))));
+        mvc.perform(post("/api/auth/login").header("X-Real-IP", "203.0.113.11").contentType("application/json")
+                .content(body(Map.of("username", "spray-last", "password", "wrong")))).andExpect(status().isTooManyRequests());
+        // 너무 긴 아이디는 기록하지 않고 바로 거절한다
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content(body(Map.of("username", "x".repeat(65), "password", "p")))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 비밀번호를_바꾸면_예전_로그인은_끊긴다() throws Exception {
+        Thread.sleep(1100); // 토큰 발급 시각은 초 단위라, 기존 토큰과 변경 시각이 같은 초에 겹치지 않게 한다
+        String fresh = read(put("/api/auth/password").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("currentPassword", "test-admin-pw", "newPassword", "changed-pw-123")))).get("token").asText();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + fresh)).andExpect(status().isOk());
+        // 다른 테스트를 위해 원래 비밀번호로 되돌린다
+        read(put("/api/auth/password").header("Authorization", "Bearer " + fresh).contentType("application/json")
+                .content(body(Map.of("currentPassword", "changed-pw-123", "newPassword", "test-admin-pw"))));
     }
 
     private String body(Object o) throws Exception { return json.writeValueAsString(o); }
