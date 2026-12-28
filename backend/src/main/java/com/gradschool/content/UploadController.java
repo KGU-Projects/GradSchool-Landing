@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 
-/** 관리자만 올리고, 누구나 /uploads/{id} 로 내려받는다. 파일당 5MB 는 spring.servlet.multipart 가 제한한다. */
+/** 관리자만 올리고, 누구나 /uploads/{id} 로 내려받는다. 파일당 20MB 는 spring.servlet.multipart 가 제한한다. */
 @RestController
 public class UploadController {
     private static final Map<String, String> IMAGES = Map.of(

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { boardPath, catLabel, fmtDate, fmtSize, isAdminNow } from './boardUtil.js'
+import PostContent from './PostContent.jsx'
+
+// 글 안에서 바로 보여 줄 첨부파일 (원본은 첨부파일 목록에서 계속 내려받을 수 있다)
+const IMAGE_FILE = /\.(jpe?g|png|gif|webp)$/i
 
 export default function PostView() {
   const { id } = useParams()
@@ -78,15 +82,23 @@ export default function PostView() {
     )
   }
   if (!post) return <div className="inner page" />
+  const images = [
+    ...post.imageUrls.map((url, i) => ({ url, alt: `${post.title} 사진 ${i + 1}` })),
+    ...(post.attachments ?? []).filter((x) => IMAGE_FILE.test(x.name)).map((x) => ({ url: x.url, alt: x.name })),
+  ]
   return (
     <div className="inner page post">
       <span className="blist__cat">{catLabel(post.category)}{post.secret && <i className="lock">비밀글</i>}</span>
       <h1 className="postTitle">{post.title}</h1>
       <p className="blist__meta">{post.author} · {fmtDate(post.createdAt)} · 조회 {post.viewCount}</p>
-      {/* 내용은 텍스트로만 렌더링 (XSS 방지) */}
+      {/* 글을 먼저 보여 주고, 예전 방식의 갤러리 사진과 사진 첨부파일은 그 아래에 바로 보인다 */}
       <div className="post__body">
-        {post.imageUrls.map((u, i) => <img key={u} src={u} alt={`${post.title} 사진 ${i + 1}`} />)}
-        {post.content}
+        <PostContent post={post} />
+        {images.length > 0 && (
+          <div className="post__imgs">
+            {images.map((m) => <img key={m.url} src={m.url} alt={m.alt} loading="lazy" />)}
+          </div>
+        )}
       </div>
       {post.attachments?.length > 0 && (
         <ul className="attach" aria-label="첨부파일">

@@ -46,7 +46,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<Map<String, String>> tooLarge(MaxUploadSizeExceededException e) {
-        return body(HttpStatus.PAYLOAD_TOO_LARGE, "파일은 5MB 이하만 올릴 수 있습니다.");
+        return body(HttpStatus.PAYLOAD_TOO_LARGE, "파일은 20MB 이하만 올릴 수 있습니다.");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

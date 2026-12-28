@@ -45,7 +45,8 @@
 { "category": "ARCHIVE", "title": "2027 모집요강", "content": "첨부 참고", "author": "관리자",
   "attachmentUrls": ["/uploads/3f1c...-uuid"] }
 ```
-- 갤러리 글은 `imageUrls` 가 1장 이상(최대 20장) 필요하다.
+- `html: true` 로 보내면 `content` 를 에디터 HTML 로 보고 저장 전에 정리한다. 허용 태그: p, br, strong, b, em, i, u, s, h2, h3, ul, ol, li, blockquote, a(http·https·mailto), img(이 서버의 `/uploads/{id}` 만, 관리자 글만). HTML 은 10만 자, 글자 형식(`html` 생략)은 2만 자까지.
+- 갤러리 글은 사진이 1장 이상 필요하다. 본문 사진 또는 예전 방식의 `imageUrls`(최대 20장). 목록 썸네일은 `imageUrls` 첫 장, 없으면 본문 첫 사진이다.
 - 첨부파일은 새소식·자료실에만 붙고 최대 10개다. 파일 이름과 크기는 서버가 업로드 기록에서 가져온다.
 - `secret: true` 는 Q&A 에서만 비밀글이 된다. 목록에는 제목과 `secret` 표시만 나가고, 검색은 비밀글의 내용을 찾지 않는다.
 
@@ -56,4 +57,4 @@
 | POST | `/api/admin/files` | 관리자 | 첨부파일(pdf, hwp, hwpx, doc, docx, xls, xlsx, ppt, pptx, txt, zip, 이미지) → `{url, name, size}` |
 | GET | `/uploads/{id}` | 누구나 | 내려받기. 사진은 바로 보이고, 그 외는 원래 이름으로 저장된다 |
 
-- 업로드는 `multipart/form-data` 의 `file` 필드 하나. 파일당 5MB 를 넘으면 413 을 돌려준다.
+- 업로드는 `multipart/form-data` 의 `file` 필드 하나. 파일당 20MB 를 넘으면 413 을 돌려준다.

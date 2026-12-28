@@ -443,7 +443,7 @@ input[type=checkbox] { width: auto; }
 .pager button.on { background: var(--black); color: var(--white); }
 .post { max-width: 900px; }
 .postTitle { font-size: clamp(26px, 3vw, 38px); margin: 8px 0; }
-.post__body { white-space: pre-wrap; padding: 40px 0; margin: 24px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 160px; word-break: break-word; }
+.post__body { padding: 40px 0; margin: 24px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 160px; word-break: break-word; }
 .post__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .post__actions .btn { padding: 12px 24px; font-size: 16px; }
 .cmt__h { margin-top: 56px; font-size: 22px; }
@@ -474,11 +474,10 @@ input[type=checkbox] { width: auto; }
 }
 .boardFaq { margin-bottom: 40px; }
 .boardFaq h2 { font-size: 22px; margin-bottom: 12px; }
-.post__body img { margin: 0 auto 24px; }
-.photos .note { margin-left: 12px; font-size: 15px; }
-.photos ul { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
-.photos img { width: 140px; height: 105px; object-fit: cover; }
-.photos button { font-size: 14px; text-decoration: underline; color: var(--gray); }
+.post__text { white-space: pre-wrap; }
+.post__imgs { display: grid; gap: 24px; }
+:is(.post__text, .prose) + .post__imgs { margin-top: 36px; }
+.post__imgs img { max-width: 100%; height: auto; margin: 0 auto; }
 
 /* 첨부파일, 관리자 게시판 관리 */
 .files .note { margin-left: 12px; font-size: 15px; }
@@ -591,4 +590,40 @@ input[type=checkbox] { width: auto; }
 /* 패널이 열려 좁아진 머리글에서 메뉴와 겹치지 않도록 센터 이름은 숨긴다 */
 @media (min-width: 1200px) and (max-width: 1799px) {
   .has-pedit .logo span { display: none; }
+}
+
+/* 게시글 본문 서식 (에디터로 쓴 글과 에디터 안에서 같은 모양) */
+.prose { line-height: 1.8; word-break: break-word; }
+.prose > * + * { margin-top: .8em; }
+.prose p:empty { min-height: 1.8em; }
+.prose h2 { margin-top: 1.4em; color: var(--navy); font-size: 24px; line-height: 1.4; }
+.prose h3 { margin-top: 1.2em; font-size: 20px; line-height: 1.4; }
+.prose > :first-child { margin-top: 0; }
+.prose ul { padding-left: 1.4em; list-style: disc; }
+.prose ol { padding-left: 1.4em; list-style: decimal; }
+.prose li + li { margin-top: .3em; }
+.prose li > p { margin: 0; }
+.prose blockquote { padding: 4px 0 4px 18px; border-left: 4px solid var(--yellow); color: var(--gray); }
+.prose a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
+.prose img { display: block; max-width: 100%; height: auto; margin: 1.2em auto; }
+
+/* 게시판 글쓰기 에디터 */
+.rte { border: 1px solid var(--line); background: var(--white); }
+.rte:focus-within { border-color: var(--navy); }
+.rte__bar { position: sticky; top: 84px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 10px; background: var(--bg-gray); border-bottom: 1px solid var(--line); }
+.rte__bar > span { display: flex; flex-wrap: wrap; gap: 4px; }
+.rte__bar button { padding: 6px 10px; border: 1px solid transparent; border-radius: 3px; font-size: 14px; }
+.rte__bar button:hover:not(:disabled) { border-color: var(--line); background: var(--white); }
+.rte__bar button.on { border-color: var(--navy); background: var(--navy); color: var(--white); }
+.rte__bar button:disabled { opacity: .4; cursor: default; }
+.rte__bar button:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.rte__area { min-height: 320px; padding: 16px 18px; outline: none; }
+.rte__area img.ProseMirror-selectednode { outline: 3px solid var(--yellow); }
+.rte__area p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--gray); pointer-events: none; }
+.rte .err { margin: 0; padding: 8px 18px 12px; }
+@media (max-width: 900px) { .rte__bar { top: 64px; } }
+@media (max-width: 600px) {
+  .rte__bar { flex-wrap: nowrap; overflow-x: auto; }
+  .rte__bar > span { flex-wrap: nowrap; }
+  .rte__bar button { white-space: nowrap; }
 }

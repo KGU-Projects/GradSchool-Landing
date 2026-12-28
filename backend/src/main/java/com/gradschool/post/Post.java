@@ -19,6 +19,8 @@ public class Post {
     private boolean pinned;
     /** Q&A 비밀글: 내용과 댓글은 작성자(글 비밀번호)와 관리자만 본다. 기존 글이 있는 DB 에도 컬럼을 추가할 수 있게 기본값을 둔다. */
     @Column(columnDefinition = "boolean default false not null") private boolean secret;
+    /** 내용이 에디터 HTML 이면 true. 예전 글은 줄바꿈만 있는 글자(false)로 남는다. */
+    @Column(columnDefinition = "boolean default false not null") private boolean html;
     private int viewCount;
     @Column(nullable = false) private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt;
@@ -46,6 +48,8 @@ public class Post {
     public String getTitle() { return title; }
     public void setTitle(String v) { title = v; }
     public String getContent() { return content; }
+    public boolean isHtml() { return html; }
+    public void setHtml(boolean v) { html = v; }
     public void setContent(String v) { content = v; }
     public String getAuthor() { return author; }
     public void setAuthor(String v) { author = v; }
