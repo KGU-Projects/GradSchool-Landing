@@ -194,12 +194,16 @@ public class PostController {
         String value = isHtml ? PostHtml.sanitize(content, admin) : content;
         if (isHtml && PostHtml.isEmpty(value))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용을 입력해 주세요.");
+        // 정리하면서 링크에 rel·target 이 붙어 길어질 수 있으므로 저장할 값으로 다시 잰다
+        if (value.length() > MAX_HTML)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용이 너무 깁니다. 나눠서 올려 주세요.");
         p.setContent(value);
         p.setHtml(isHtml);
     }
 
-    /** 목록 썸네일: 예전 갤러리 사진이 있으면 그 첫 장, 없으면 본문의 첫 사진 */
+    /** 목록 썸네일: 갤러리 글만. 예전 갤러리 사진이 있으면 그 첫 장, 없으면 본문의 첫 사진 (비밀글 본문이 목록으로 새지 않게) */
     private static String thumbnail(Post p) {
+        if (p.getCategory() != Category.GALLERY) return null;
         if (!p.getImageUrls().isEmpty()) return p.getImageUrls().getFirst();
         return p.isHtml() ? PostHtml.firstImage(p.getContent()).orElse(null) : null;
     }

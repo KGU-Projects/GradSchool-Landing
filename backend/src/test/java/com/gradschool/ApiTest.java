@@ -214,6 +214,14 @@ class ApiTest {
                         "html", true, "author", "방문자", "password", "1234")))).get("id").asLong();
         assertThat(read(get("/api/posts/" + qna)).get("content").asText()).isEqualTo("<p>내용</p>");
 
+        // 관리자가 쓴 비밀글의 본문 사진은 목록 썸네일로 드러나지 않는다
+        read(post("/api/posts").header("Authorization", "Bearer " + token).contentType("application/json")
+                .content(body(Map.of("category", "QNA", "title", "비밀 답변", "content", "<p>답</p><img src=\"" + img + "\">",
+                        "html", true, "author", "관리자", "secret", true))));
+        mvc.perform(get("/api/posts").param("category", "QNA").param("q", "비밀 답변"))
+                .andExpect(jsonPath("$.content[0].title").value("비밀 답변"))
+                .andExpect(jsonPath("$.content[0].thumbnailUrl").doesNotExist());
+
         mvc.perform(post("/api/posts").contentType("application/json")
                         .content(body(Map.of("category", "QNA", "title", "빈 글", "content", "<p><script>x</script></p>",
                                 "html", true, "author", "방문자", "password", "1234"))))
